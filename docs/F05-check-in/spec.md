@@ -1,63 +1,63 @@
-# F05. Check-in — Technical Specification
+# F05. Check-in — Especificação Técnica
 
-## 1. Technical Overview
+## 1. Visão Técnica
 
-**What:** code entry on the management page, with the ordered R10 messages.
+**O quê:** entrada do código na página de gestão, com as mensagens ordenadas da R10.
 
-**Why:** one ticket must admit one person, even with two operators at once.
+**Por quê:** um ingresso precisa admitir uma pessoa só, mesmo com dois operadores ao mesmo tempo.
 
-**Included:** PRD F05. **Excluded:** undoing a check-in; cancellation itself (F06).
+**Incluído:** F05 do PRD. **Excluído:** desfazer check-in; o cancelamento em si (F06).
 
-## 2. Architecture Impact
+## 2. Impacto na Arquitetura
 
 ```mermaid
 graph TD
-  M["management page section: check-in"] --> R["routes/checkin"]
+  M["seção da página de gestão: check-in"] --> R["routes/checkin"]
   R --> C["domain/checkin"]
   C --> DB["PostgreSQL"]
 ```
 
-Adds one section module to the extension point from F02.
+Adiciona um módulo de seção no ponto de extensão da F02.
 
-## 3. Technical Decisions
+## 3. Decisões Técnicas
 
-| Decision | Chosen Approach | Alternative Considered | Trade-off |
+| Decisão | Escolha | Alternativa considerada | Custo aceito |
 |---|---|---|---|
-| Double entry | `UPDATE … SET checked_in_at = now() WHERE id = ? AND status = 'confirmed' AND checked_in_at IS NULL`; zero rows → re-read and pick the message | Lock then check | No lock; one extra read on conflict |
-| Cancelled event | Field stays visible; R10 order applies | Replace the field | One code path |
+| Entrada dupla | `UPDATE … SET checked_in_at = now() WHERE id = ? AND status = 'confirmed' AND checked_in_at IS NULL`; zero linhas → reler e escolher a mensagem | Travar e depois checar | Sem lock; uma leitura a mais no conflito |
+| Evento cancelado | O campo continua visível; vale a ordem da R10 | Substituir o campo | Um único caminho de código |
 
-## 4. Component Overview
+## 4. Visão de Componentes
 
-| File Path | New/Modified | Purpose |
+| Arquivo | Novo/Alterado | Propósito |
 |---|---|---|
-| `src/domain/checkin.ts` | New | `checkIn(eventId, code)` → message key |
-| `src/web/routes/checkin.ts` | New | Owner guard, form post |
-| `src/web/management/sections/checkin.ts` | New | Field and result message |
-| `src/web/management/sections/index.ts`, `src/app.ts` | Modified | One line each |
+| `src/domain/checkin.ts` | Novo | `checkIn(eventId, code)` → chave da mensagem |
+| `src/web/routes/checkin.ts` | Novo | Proteção de dono, envio do formulário |
+| `src/web/management/sections/checkin.ts` | Novo | Campo e mensagem de resultado |
+| `src/web/management/sections/index.ts`, `src/app.ts` | Alterado | Uma linha em cada |
 
-## 5. API Contracts
+## 5. Contratos de API
 
-**POST `/organizador/eventos/:id/checkin`**, field `code` (trimmed, uppercased). Success 200: management page with the message. Another organizer's event: 404.
+**POST `/organizador/eventos/:id/checkin`**, campo `code` (sem espaços nas pontas, em maiúsculas). Sucesso 200: página de gestão com a mensagem. Evento de outro organizador: 404.
 
-| Order | Condition | Message |
+| Ordem | Condição | Mensagem |
 |---|---|---|
-| — | empty | Informe o código do ingresso |
-| 1 | no ticket with this code in this event | Ingresso inválido para este evento |
-| 2 | event cancelled | Evento cancelado |
-| 3 | status not `confirmed` | Ingresso não confirmado |
-| 4 | already checked in | Ingresso já utilizado |
-| 5 | otherwise | Entrada liberada |
+| — | vazio | Informe o código do ingresso |
+| 1 | não há ingresso com esse código neste evento | Ingresso inválido para este evento |
+| 2 | evento cancelado | Evento cancelado |
+| 3 | status diferente de `confirmed` | Ingresso não confirmado |
+| 4 | já fez check-in | Ingresso já utilizado |
+| 5 | caso contrário | Entrada liberada |
 
-## 6. Data Model
+## 6. Modelo de Dados
 
-No changes; writes `tickets.checked_in_at`.
+Sem mudanças; grava `tickets.checked_in_at`.
 
-## 7. Testing Strategy
+## 7. Estratégia de Testes
 
-| Test File | Test Functions |
+| Arquivo de teste | Funções de teste |
 |---|---|
-| `tests/integration/checkin.test.ts` | each message in order; other event's code; 10 parallel check-ins release once; non-owner gets 404 |
+| `tests/integration/checkin.test.ts` | cada mensagem na ordem; código de outro evento; 10 check-ins paralelos liberam uma vez; não dono recebe 404 |
 
-## Assumptions
+## Premissas
 
-- A cancelled event's state is read from the event record; this feature does not depend on F06.
+- O estado cancelado é lido do registro do evento; esta feature não depende da F06.

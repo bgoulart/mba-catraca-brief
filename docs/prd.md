@@ -1,354 +1,354 @@
 # Catraca
 
-## 1. Executive Summary
+## 1. Resumo Executivo
 
-Catraca sells tickets for small events: bar shows, workshops and meetups. Organizers create and operate their own events, participants buy tickets on a public storefront, and external partner systems sell the same seats through a partner API. Payment goes through a simulated external gateway that answers asynchronously.
+A Catraca vende ingressos para eventos pequenos: shows em bar, workshops e meetups. Organizadores criam e operam os próprios eventos, participantes compram ingressos numa vitrine pública e sistemas parceiros vendem as mesmas vagas por uma API de parceiros. O pagamento passa por um gateway externo simulado, que responde de forma assíncrona.
 
-The core value is that the numbers stay true when features meet: an event never sells more seats than its capacity, a cancelled event lets nobody in, and refunds never count as revenue. Each ticket is created as pending, holds a seat at once, and is settled later by the gateway.
+O valor central é que os números continuam verdadeiros quando as features se encontram: um evento nunca vende mais vagas que a lotação, um evento cancelado não deixa ninguém entrar e estornos nunca contam como receita. Todo ingresso nasce pendente, ocupa uma vaga na hora e é resolvido depois pelo gateway.
 
-This version is an MVP that runs locally from a clean clone with a single command, with seeded accounts and no real payment key. User interface messages are in Portuguese, exactly as quoted in this document.
+Esta versão é um MVP que roda localmente a partir de um clone limpo com um único comando, com contas na seed e sem nenhuma chave de pagamento real. As mensagens da interface são em português, exatamente como citadas neste documento.
 
-## 2. Problem and Opportunity
+## 2. Problema e Oportunidade
 
-### The Problem
+### O Problema
 
-**Overselling under load**
-- A previous attempt sold 112 tickets for a 100-seat show during a sales peak
-- Two buyers can read the same "1 seat left" and both succeed
-- Every oversold ticket is a person turned away at the door
+**Venda acima da lotação sob carga**
+- Uma tentativa anterior vendeu 112 ingressos para um show de 100 lugares num pico de vendas
+- Dois compradores podem ler o mesmo "resta 1 vaga" e os dois conseguirem
+- Cada ingresso a mais é uma pessoa barrada na porta
 
-**Cancellation that does not propagate**
-- A cancelled event kept letting people in at check-in
-- A late gateway answer can bring a cancelled ticket back to confirmed
+**Cancelamento que não se propaga**
+- Um evento cancelado continuou deixando gente entrar no check-in
+- Uma resposta atrasada do gateway pode devolver um ingresso cancelado para confirmado
 
-**Wrong money figures**
-- The organizer dashboard added refunds into revenue
-- A price change can silently rewrite the value of past sales
+**Valores errados**
+- O painel do organizador somava estorno como receita
+- Uma mudança de preço pode reescrever em silêncio o valor de vendas passadas
 
-**Features that only work alone**
-- Purchase, check-in and cancellation each passed in isolation and failed together
-- The implementer of each part declared it done without an independent check
+**Features que só funcionam sozinhas**
+- Compra, check-in e cancelamento passaram isolados e falharam juntos
+- Quem implementou cada parte a declarou pronta sem verificação independente
 
-### The Opportunity
+### A Oportunidade
 
-- Overselling: seat availability is checked and reserved as one indivisible operation, proven by repeated bursts of simultaneous purchases
-- Cancellation: cancelling an event settles every affected ticket, and only pending tickets ever accept a gateway answer
-- Money: each ticket stores the price paid at purchase time, and revenue counts confirmed tickets only
-- Integration: every dependency between features has its own acceptance criterion, verified by an evaluator that did not write the code
+- Lotação: a disponibilidade é verificada e reservada como uma única operação indivisível, provada por rajadas repetidas de compras simultâneas
+- Cancelamento: cancelar um evento resolve todos os ingressos afetados, e só ingresso pendente aceita resposta do gateway
+- Dinheiro: cada ingresso guarda o preço pago na compra, e a receita conta apenas ingressos confirmados
+- Integração: cada dependência entre features tem o próprio critério de aceite, verificado por um avaliador que não escreveu o código
 
-## 3. Target Audience
+## 3. Público-Alvo
 
-### Primary Users
+### Usuários Principais
 
-**Visitor and Participant**
-- Browses published events without logging in
-- Creates an account with name, email and password to buy
-- Needs to see each ticket's status and code
+**Visitante e Participante**
+- Vê os eventos publicados sem login
+- Cria uma conta com nome, e-mail e senha para comprar
+- Precisa ver o status e o código de cada ingresso
 
-**Organizer**
-- Runs small events and has a seeded account (no self-registration)
-- Creates, publishes, edits and cancels own events
-- Checks tickets in at the door and follows sales on a dashboard
+**Organizador**
+- Faz eventos pequenos e tem conta vinda da seed (não há cadastro próprio)
+- Cria, publica, edita e cancela os próprios eventos
+- Faz o check-in na porta e acompanha as vendas num painel
 
-**Partner System**
-- External software that sells tickets through an API
-- Authenticates with a partner key
-- Needs a stable contract: fields, HTTP statuses and error codes
+**Sistema Parceiro**
+- Software externo que vende ingressos por uma API
+- Autentica-se com uma chave de parceiro
+- Precisa de um contrato estável: campos, status HTTP e códigos de erro
 
-### Behavioral Profile
+### Perfil de Comportamento
 
-- All users expect a purchase to be answered immediately, without waiting for the gateway
-- Reloading a page is enough to see a new status; no real-time updates are expected
+- Todos esperam que a compra seja respondida na hora, sem esperar o gateway
+- Recarregar a página basta para ver um status novo; não se espera atualização em tempo real
 
-## 4. Objectives
+## 4. Objetivos
 
-### Product Objectives
+### Objetivos do Produto
 
-1. **Sell** tickets without ever exceeding event capacity
-2. **Answer** every purchase without waiting for the payment gateway
-3. **Keep** tickets and entry control correct after cancellation and check-in
-4. **Show** each organizer accurate figures for their own events only
-5. **Run** the whole product from a clean clone with one command
+1. **Vender** ingressos sem nunca ultrapassar a lotação do evento
+2. **Responder** toda compra sem esperar o gateway de pagamento
+3. **Manter** ingressos e controle de entrada corretos após cancelamento e check-in
+4. **Mostrar** a cada organizador números corretos apenas dos próprios eventos
+5. **Rodar** o produto inteiro a partir de um clone limpo com um comando
 
-### Success Metrics
+### Métricas de Sucesso
 
-| Objective | Metric | Measurement condition |
+| Objetivo | Métrica | Condição de medição |
 |---|---|---|
-| Sell | Exactly 5 accepted and 25 `sold_out` | 30 simultaneous purchases on a new 5-seat event, every round |
-| Answer | Pending ticket confirmed within 5 seconds | Card ending 0001, default gateway mode |
-| Keep | 100% of pending and confirmed tickets settled within 10 seconds, unchanged 45 seconds after purchase | Event cancellation with gateway answers still outstanding |
-| Show | 6 of 6 dashboard figures match ticket states; 0 data of another organizer's event visible | Full evaluator flow |
-| Run | 1 command to start, 1 to stop, 1 to run the gates | Clean clone on a machine with only Docker, Git and Node.js LTS |
+| Vender | Exatamente 5 aceitas e 25 `sold_out` | 30 compras simultâneas em um evento novo de 5 lugares, em todas as rodadas |
+| Responder | Ingresso pendente confirmado em até 5 segundos | Cartão final 0001, modo padrão do gateway |
+| Manter | 100% dos ingressos pendentes e confirmados resolvidos em até 10 segundos, inalterados 45 segundos após a compra | Cancelamento com respostas do gateway ainda pendentes |
+| Mostrar | 6 de 6 números do painel batem com os ingressos; 0 dado visível de evento de outro organizador | Fluxo completo do avaliador |
+| Rodar | 1 comando para subir, 1 para derrubar, 1 para os gates | Clone limpo em máquina só com Docker, Git e Node.js LTS |
 
-## 5. User Stories
+## 5. Histórias de Usuário
 
-### F01. Foundation and Accounts
-- As a participant, I want to create an account with name, email and password so that I can buy tickets
-- As a user, I want to log in and log out so that only I see my tickets
-- As an organizer, I want to log in with a seeded account so that I can reach the organizer area
-- As a developer or evaluator, I want one command to start everything with seed data so that I can use the product without extra steps
+### F01. Base e Contas
+- Como participante, quero criar uma conta com nome, e-mail e senha para comprar ingressos
+- Como usuário, quero entrar e sair para que só eu veja meus ingressos
+- Como organizador, quero entrar com uma conta da seed para acessar a área de organizador
+- Como desenvolvedor ou avaliador, quero um comando que suba tudo com a seed para usar o produto sem passos extras
 
-### F02. Event Management and Storefront
-- As an organizer, I want to create a draft event so that I can prepare it before selling
-- As an organizer, I want each event to have its own management page so that I can operate it from one address
-- As an organizer, I want to publish an event so that it appears for sale
-- As an organizer, I want to edit capacity and price so that I can adjust a running sale
-- As a visitor, I want to see published events so that I can decide what to buy
+### F02. Gestão de Eventos e Vitrine
+- Como organizador, quero criar um evento em rascunho para prepará-lo antes de vender
+- Como organizador, quero que cada evento tenha sua página de gestão para operá-lo de um endereço
+- Como organizador, quero publicar um evento para que ele apareça à venda
+- Como organizador, quero editar lotação e preço para ajustar uma venda em andamento
+- Como visitante, quero ver os eventos publicados para decidir o que comprar
 
-### F03. Ticket Purchase and Payment Gateway
-- As a participant, I want to buy one ticket with a card so that I secure a seat
-- As a participant, I want to see my tickets with event, status and code so that I can get in
-- As the system, I want to apply the gateway answer later so that the buyer never waits for it
-- As the system, I want to reserve the seat atomically so that capacity is never exceeded
+### F03. Compra de Ingressos e Gateway de Pagamento
+- Como participante, quero comprar um ingresso com cartão para garantir uma vaga
+- Como participante, quero ver meus ingressos com evento, status e código para conseguir entrar
+- Como sistema, quero aplicar a resposta do gateway depois para que o comprador nunca espere por ela
+- Como sistema, quero reservar a vaga de forma atômica para que a lotação nunca seja ultrapassada
 
-### F04. Partner API
-- As a partner system, I want to list events on sale so that I can offer them
-- As a partner system, I want to buy a ticket for a buyer email so that I can sell Catraca seats
-- As a partner system, I want to query a ticket so that I can report its status
-
-### F05. Check-in
-- As an organizer, I want to type a ticket code and get a clear message so that I know whether to let the person in
-- As an organizer, I want a used ticket to be refused so that one ticket admits one person
-
-### F06. Event Cancellation
-- As an organizer, I want to cancel a published event so that it stops selling
-- As a participant, I want my ticket to show refunded or cancelled so that I know its situation
-
-### F07. Event Dashboard
-- As an organizer, I want to see confirmed, pending, checked-in, available, revenue and refunded figures so that I know how my event is doing
-
-## 6. Functionalities
-
-### F01. Foundation and Accounts
-
-**Provides:**
-- Organizer account records: identifier, name, email (used by F02)
-- Participant account records: identifier, name, email (used by F03)
-
-**Capabilities:**
-- Participant registration: name (1 to 100 characters), email (valid format, unique, case-insensitive), password (8 to 72 characters), stored hashed
-- Two roles, organizer and participant. Organizers cannot be registered through the product
-- Seed creates organizer A, organizer B and one participant, and can run again without error or duplicates
-- Organizer area is closed to participants and visitors (R13)
-- One command starts everything with seed loaded; one stops everything it started; one runs the quality gates with automated tests
-- Requires only Docker, Git and Node.js LTS on Linux or macOS
-- Root `AGENTS.md` with the three commands, project rules and artifact map; README with addresses, credentials and partner key
-
-**Experience:**
-- Registration form logs the participant in on success. Login and logout are available on every page
-- A visitor who opens an organizer address is sent to login; a participant gets an access denied page. Neither sees any event data
-
-**Error Handling:**
-- Email already registered: "E-mail já cadastrado", no account created
-- Wrong email or password: "E-mail ou senha inválidos", without saying which
-- Missing or invalid field: message next to the field, nothing saved
-- Seed run on an already seeded database: finishes successfully, data unchanged
-
-### F02. Event Management and Storefront
-
-**Consumes:**
-- F01: organizer account records (identifier) to own events
-
-**Provides:**
-- Event record: identifier, owner, name, start date and time, venue, capacity, price, state (draft, published, cancelled) (used by F03, F04, F05, F06, F07)
-- Management page of an event, with its own URL, where other actions and panels are placed (used by F05, F06, F07)
-
-**Capabilities:**
-- Fields: name (1 to 120 characters), start date and time (in the future, on create and edit), venue (1 to 200 characters), capacity (integer, 1 to 100,000), price in BRL (greater than zero, two decimals) (R01)
-- Every event is born as draft. Only published and not cancelled events appear on the storefront and accept purchases (R02)
-- Capacity can never be lower than occupied seats, which are pending plus confirmed tickets (R03, R05)
-- A price change applies only to purchases made afterwards (R03)
-- Cancelled events cannot be edited or published
-- Each organizer lists, opens and changes only their own events, including by direct URL (R13)
-
-**Experience:**
-- Organizer area lists own events with state and a "new event" form. Saving opens the management page (R04)
-- The management page offers edit and, for drafts, publish
-- The storefront lists published events with name, date, venue and price; visitors see them without login
-
-**Error Handling:**
-- Past start date: "A data de início precisa estar no futuro", nothing saved
-- Capacity below occupied seats: "A lotação não pode ser menor que as vagas ocupadas", nothing saved
-- Invalid capacity or price: message next to the field, nothing saved
-- Another organizer's event URL: "not found" page with no name, number or ticket of the event
-
-### F03. Ticket Purchase and Payment Gateway
-
-**Consumes:**
-- F01: participant account records (identifier) to link storefront tickets
-- F02: event record (identifier, capacity, price, state)
-
-**Provides:**
-- Purchase operation: event identifier, buyer (participant or email), card number; returns ticket or a refusal reason (event not available, sold out) (used by F04)
-- Ticket records: identifier, code, event, buyer, sales channel (storefront, partner), status, price paid, check-in time (used by F04, F05, F06, F07)
-- Occupied and available seat counts per event (used by F04, F07)
-
-**Capabilities:**
-- One ticket per purchase (R06)
-- Ticket is born pending, holds a seat immediately, and the response does not wait for the gateway (R06)
-- Statuses: pendente (pending), confirmado (confirmed), recusado (declined), cancelado (cancelled), estornado (refunded). Check-in is not a status
-- Occupied seats = pending + confirmed; available = capacity minus occupied, and zero for a cancelled event (R05)
-- Occupied seats never exceed capacity, even with simultaneous purchases, capacity edits or cancellation (R07)
-- Unique code per ticket: 8 characters from digits and uppercase letters, without 0, 1, I, L, O and Z (R09)
-- Price paid is copied from the event at purchase time
-- Card number must have exactly 16 digits; otherwise the purchase is rejected before any ticket exists. Full card numbers are not stored
-- Default simulated gateway, by card ending: 0001 approved in 2 to 5 s; 0002 declined in 2 to 5 s; 0003 approved in 30 to 40 s; 0004 declined in 30 to 40 s; any other declined in 2 to 5 s
-- Approval sets confirmed; decline sets declined and frees the seat. An answer is applied only to a ticket that is still pending (R08, R11)
-- Outstanding answers survive a restart of the product
-- Delays may be shortened by configuration in test environments; the default follows the list above
-
-**Experience:**
-- Participant opens a published event, types the card number and confirms; the app goes to "Meus ingressos" showing the ticket as pendente
-- "Meus ingressos" lists each own ticket with event, status label and code; reloading shows new statuses (R09)
-- With no seats, the event page shows "Ingressos esgotados" instead of the form, and a late attempt gets the same message (R07)
-- A visitor sees a link to log in instead of the form
-
-**Error Handling:**
-- Card without 16 digits: "Cartão inválido: informe 16 dígitos", no ticket created
-- No seats: "Ingressos esgotados", no ticket created
-- Event draft, cancelled or missing: "Evento indisponível", no ticket created
-- Gateway answer for a ticket that is no longer pending: ignored, status unchanged
-
-### F04. Partner API
-
-**Consumes:**
-- F02: event record (identifier, name, start date and time, price, state)
-- F03: purchase operation; ticket records (identifier, code, event, status, check-in time); available seat counts
-
-**Provides:**
-- Partner-channel tickets: tickets bought through the API, with buyer email and no participant account (used by F07)
-
-**Capabilities:**
-- Every route requires header `X-Api-Key`; missing or invalid key returns 401 `{"error":"unauthorized"}`. IDs are strings
-- `GET /api/partner/events`: 200 with published, not cancelled events, each with `id`, `name`, `startsAt` (ISO 8601 with offset), `priceCents`, `availableSeats` (R02, R05)
-- `POST /api/partner/events/{eventId}/purchases` with `{"buyerEmail","cardNumber"}`: 202 `{"ticketId","code","status":"pending"}` (R06)
-- Purchase errors, checked in this order after the key: 422 `invalid_request` (missing field, malformed email, card without 16 digits, unreadable body); 404 `event_not_available` (missing, draft or cancelled); 409 `sold_out` (R07)
-- `GET /api/partner/tickets/{ticketId}`: 200 `{"ticketId","code","eventId","status","checkedIn"}` for tickets of any channel; 404 `{"error":"ticket_not_found"}`
-- Partner tickets count for capacity, dashboard, check-in and cancellation exactly like storefront tickets
-
-**Experience:**
-- JSON requests and responses only; errors are always `{"error":"<code>"}`
-- The partner key and base URL are documented in the README
-
-**Error Handling:**
-- No key or wrong key on any of the three routes: 401, nothing read or written
-- Invalid body: 422, no ticket created
-- Unavailable event: 404; full event: 409; no ticket created
-- Unknown ticket: 404 `ticket_not_found`
+### F04. API de Parceiros
+- Como sistema parceiro, quero listar os eventos à venda para oferecê-los
+- Como sistema parceiro, quero comprar um ingresso para o e-mail de um comprador para vender vagas da Catraca
+- Como sistema parceiro, quero consultar um ingresso para informar seu status
 
 ### F05. Check-in
+- Como organizador, quero digitar um código e receber uma mensagem clara para saber se libero a entrada
+- Como organizador, quero que um ingresso usado seja recusado para que um ingresso admita uma pessoa
 
-**Consumes:**
-- F02: event record (identifier, owner, state); management page
-- F03: ticket records (code, event, status, check-in time)
+### F06. Cancelamento de Evento
+- Como organizador, quero cancelar um evento publicado para que ele pare de vender
+- Como participante, quero ver meu ingresso como estornado ou cancelado para saber minha situação
 
-**Provides:**
-- Check-in time recorded on the ticket (used by F07)
+### F07. Painel do Evento
+- Como organizador, quero ver confirmados, pendentes, check-ins, vagas, receita e estornados para saber como vai meu evento
 
-**Capabilities:**
-- The organizer types a code on the management page of their own event (R10, R13)
-- The first true situation defines the message (R10):
-  1. Code does not exist or belongs to another event: "Ingresso inválido para este evento"
-  2. Event is cancelled: "Evento cancelado"
-  3. Ticket is not confirmed: "Ingresso não confirmado"
-  4. Ticket already checked in: "Ingresso já utilizado"
-  5. Otherwise: "Entrada liberada"
-- Only "Entrada liberada" records the check-in; simultaneous attempts on one code release entry only once
-- Code input ignores surrounding spaces and letter case
+## 6. Funcionalidades
 
-**Experience:**
-- One field and a button; the result message appears on the same page and the field is cleared for the next code
-- The field stays available on cancelled events and the list above applies
+### F01. Base e Contas
 
-**Error Handling:**
-- Empty code: "Informe o código do ingresso"
-- Unknown code or another event's code: "Ingresso inválido para este evento", without revealing anything about the other event
-- Another organizer's event: no check-in form and no data
+**Fornece:**
+- Contas de organizador: identificador, nome, e-mail (usado por F02)
+- Contas de participante: identificador, nome, e-mail (usado por F03)
 
-### F06. Event Cancellation
+**Capacidades:**
+- Cadastro de participante: nome (1 a 100 caracteres), e-mail (formato válido, único, sem diferenciar maiúsculas), senha (8 a 72 caracteres), armazenada com hash
+- Dois papéis, organizador e participante. Organizador não se cadastra pelo produto
+- A seed cria o organizador A, o organizador B e um participante, e pode rodar de novo sem erro nem duplicatas
+- A área de organizador é fechada para participantes e visitantes (R13)
+- Um comando sobe tudo com a seed; um derruba tudo que foi iniciado; um roda os gates com testes automatizados
+- Exige apenas Docker, Git e Node.js LTS em Linux ou macOS
+- `AGENTS.md` na raiz com os três comandos, regras do projeto e mapa dos artefatos; README com endereços, credenciais e chave de parceiro
 
-**Consumes:**
-- F02: event record (identifier, owner, state); management page
-- F03: ticket records (event, status)
+**Experiência:**
+- O cadastro já deixa o participante logado. Entrar e sair estão disponíveis em todas as páginas
+- Visitante que abre um endereço de organizador vai para o login; participante recebe acesso negado. Nenhum vê dados de evento
 
-**Provides:**
-- Cancelled event state and settled ticket statuses, refunded and cancelled (used by F07)
+**Tratamento de Erros:**
+- E-mail já cadastrado: "E-mail já cadastrado", nenhuma conta criada
+- E-mail ou senha errados: "E-mail ou senha inválidos", sem dizer qual
+- Campo ausente ou inválido: mensagem ao lado do campo, nada é salvo
+- Seed em banco já populado: termina com sucesso, dados inalterados
 
-**Capabilities:**
-- Only a published event can be cancelled, by its owner, and it is irreversible (R11)
-- The event leaves the storefront and the partner listing, sells nothing, and cannot be edited or republished (R11)
-- Within 10 seconds, confirmed tickets become refunded and pending tickets become cancelled (R11)
-- Gateway answers arriving later change nothing (R11)
-- A purchase simultaneous with the cancellation is either refused or settled by it; no ticket stays pending or confirmed
-- Available seats become zero (R05)
+### F02. Gestão de Eventos e Vitrine
 
-**Experience:**
-- "Cancelar evento" button on the management page of a published event, with a confirmation step saying it cannot be undone
-- After cancelling, the page shows the event as cancelled, without edit, publish or cancel actions
+**Consome:**
+- F01: contas de organizador (identificador) como donas dos eventos
 
-**Error Handling:**
-- Cancel on a draft or already cancelled event: refused, nothing changes
-- Edit submitted from a page opened before the cancellation: "Evento cancelado", nothing saved
-- Failure in the middle of the operation: neither the event nor any ticket changes; the organizer can retry
+**Fornece:**
+- Registro do evento: identificador, dono, nome, data e hora de início, local, lotação, preço, estado (rascunho, publicado, cancelado) (usado por F03, F04, F05, F06, F07)
+- Página de gestão do evento, com URL própria, onde outras ações e painéis são colocados (usada por F05, F06, F07)
 
-### F07. Event Dashboard
+**Capacidades:**
+- Campos: nome (1 a 120 caracteres), data e hora de início (no futuro, ao criar e editar), local (1 a 200 caracteres), lotação (inteiro, 1 a 100.000), preço em reais (maior que zero, duas casas) (R01)
+- Todo evento nasce como rascunho. Só evento publicado e não cancelado aparece na vitrine e aceita compras (R02)
+- A lotação nunca pode ficar menor que as vagas ocupadas, que são os ingressos pendentes mais os confirmados (R03, R05)
+- Mudança de preço vale só para compras feitas depois (R03)
+- Evento cancelado não pode ser editado nem publicado
+- Cada organizador lista, abre e altera só os próprios eventos, inclusive por URL direta (R13)
 
-**Consumes:**
-- F02: event record (capacity, state); management page
-- F03: ticket records (status, price paid, sales channel); available seat counts
-- F04: partner-channel tickets
-- F05: check-in time on tickets
-- F06: cancelled event state; refunded and cancelled ticket statuses
+**Experiência:**
+- A área de organizador lista os próprios eventos com o estado e um formulário "novo evento". Salvar abre a página de gestão (R04)
+- A página de gestão oferece editar e, para rascunhos, publicar
+- A vitrine lista os eventos publicados com nome, data, local e preço; visitantes veem sem login
 
-**Capabilities:**
-- Six figures, counting storefront and partner sales (R12):
-  - Confirmados: confirmed tickets, including checked-in ones
-  - Pendentes: pending tickets
-  - Check-ins: confirmed tickets that were checked in
-  - Vagas disponíveis: capacity minus occupied seats; zero if cancelled (R05)
-  - Receita: sum of the price paid by confirmed tickets, shown as "R$ 0,00"
-  - Estornados: refunded tickets
+**Tratamento de Erros:**
+- Data no passado: "A data de início precisa estar no futuro", nada é salvo
+- Lotação menor que as vagas ocupadas: "A lotação não pode ser menor que as vagas ocupadas", nada é salvo
+- Lotação ou preço inválidos: mensagem ao lado do campo, nada é salvo
+- URL de evento de outro organizador: página "não encontrado", sem nome, número ou ingresso do evento
 
-**Experience:**
-- The panel sits on the management page and is computed on each load
+### F03. Compra de Ingressos e Gateway de Pagamento
 
-## 7. Out of Scope
+**Consome:**
+- F01: contas de participante (identificador) para vincular ingressos da vitrine
+- F02: registro do evento (identificador, lotação, preço, estado)
 
-**Environment**
-- Deploy or any environment other than local
+**Fornece:**
+- Operação de compra: identificador do evento, comprador (participante ou e-mail), número do cartão; devolve o ingresso ou o motivo da recusa (evento indisponível, esgotado) (usada por F04)
+- Registros de ingresso: identificador, código, evento, comprador, canal de venda (vitrine, parceiro), status, preço pago, hora do check-in (usados por F04, F05, F06, F07)
+- Vagas ocupadas e disponíveis por evento (usadas por F04, F07)
 
-**Payments and communication**
-- Real payment gateway, email and notifications
+**Capacidades:**
+- Um ingresso por compra (R06)
+- O ingresso nasce pendente, ocupa vaga imediatamente e a resposta não espera o gateway (R06)
+- Status: pendente (pending), confirmado (confirmed), recusado (declined), cancelado (cancelled), estornado (refunded). Check-in não é status
+- Vagas ocupadas = pendentes + confirmados; disponíveis = lotação menos ocupadas, e zero em evento cancelado (R05)
+- As vagas ocupadas nunca passam da lotação, mesmo com compras, edições de lotação ou cancelamento simultâneos (R07)
+- Código único por ingresso: 8 caracteres com dígitos e letras maiúsculas, sem 0, 1, I, L, O e Z (R09)
+- O preço pago é copiado do evento no momento da compra
+- O número do cartão precisa ter exatamente 16 dígitos; senão a compra é rejeitada antes de existir ingresso. O número completo não é armazenado
+- Gateway simulado padrão, pelo final do cartão: 0001 aprovado em 2 a 5 s; 0002 recusado em 2 a 5 s; 0003 aprovado em 30 a 40 s; 0004 recusado em 30 a 40 s; qualquer outro recusado em 2 a 5 s
+- Aprovação marca confirmado; recusa marca recusado e libera a vaga. A resposta só é aplicada a ingresso ainda pendente (R08, R11)
+- Respostas em aberto sobrevivem ao reinício do produto
+- Os atrasos podem ser encurtados por configuração em ambientes de teste; o padrão segue a lista acima
+
+**Experiência:**
+- O participante abre um evento publicado, digita o cartão e confirma; o app vai para "Meus ingressos" mostrando o ingresso como pendente
+- "Meus ingressos" lista cada ingresso próprio com evento, status e código; recarregar mostra status novos (R09)
+- Sem vagas, a página do evento mostra "Ingressos esgotados" no lugar do formulário, e uma tentativa atrasada recebe a mesma mensagem (R07)
+- O visitante vê um link para entrar no lugar do formulário
+
+**Tratamento de Erros:**
+- Cartão sem 16 dígitos: "Cartão inválido: informe 16 dígitos", nenhum ingresso criado
+- Sem vagas: "Ingressos esgotados", nenhum ingresso criado
+- Evento rascunho, cancelado ou inexistente: "Evento indisponível", nenhum ingresso criado
+- Resposta do gateway para ingresso que não está mais pendente: ignorada, status inalterado
+
+### F04. API de Parceiros
+
+**Consome:**
+- F02: registro do evento (identificador, nome, data e hora de início, preço, estado)
+- F03: operação de compra; registros de ingresso (identificador, código, evento, status, hora do check-in); vagas disponíveis
+
+**Fornece:**
+- Ingressos do canal parceiro: comprados pela API, com e-mail do comprador e sem conta de participante (usados por F07)
+
+**Capacidades:**
+- Toda rota exige o cabeçalho `X-Api-Key`; sem ele ou com chave inválida responde 401 `{"error":"unauthorized"}`. IDs são strings
+- `GET /api/partner/events`: 200 com os eventos publicados e não cancelados, cada um com `id`, `name`, `startsAt` (ISO 8601 com offset), `priceCents`, `availableSeats` (R02, R05)
+- `POST /api/partner/events/{eventId}/purchases` com `{"buyerEmail","cardNumber"}`: 202 `{"ticketId","code","status":"pending"}` (R06)
+- Erros de compra, verificados nesta ordem depois da chave: 422 `invalid_request` (campo faltando, e-mail mal formado, cartão sem 16 dígitos, corpo ilegível); 404 `event_not_available` (inexistente, rascunho ou cancelado); 409 `sold_out` (R07)
+- `GET /api/partner/tickets/{ticketId}`: 200 `{"ticketId","code","eventId","status","checkedIn"}` para ingressos de qualquer canal; 404 `{"error":"ticket_not_found"}`
+- Ingressos de parceiro contam na lotação, painel, check-in e cancelamento exatamente como os da vitrine
+
+**Experiência:**
+- Apenas requisições e respostas JSON; erros são sempre `{"error":"<código>"}`
+- A chave de parceiro e a URL base estão documentadas no README
+
+**Tratamento de Erros:**
+- Sem chave ou com chave errada em qualquer das três rotas: 401, nada é lido nem gravado
+- Corpo inválido: 422, nenhum ingresso criado
+- Evento indisponível: 404; evento lotado: 409; nenhum ingresso criado
+- Ingresso desconhecido: 404 `ticket_not_found`
+
+### F05. Check-in
+
+**Consome:**
+- F02: registro do evento (identificador, dono, estado); página de gestão
+- F03: registros de ingresso (código, evento, status, hora do check-in)
+
+**Fornece:**
+- Hora do check-in gravada no ingresso (usada por F07)
+
+**Capacidades:**
+- O organizador digita um código na página de gestão do próprio evento (R10, R13)
+- A primeira situação verdadeira define a mensagem (R10):
+  1. O código não existe ou é de outro evento: "Ingresso inválido para este evento"
+  2. O evento está cancelado: "Evento cancelado"
+  3. O ingresso não está confirmado: "Ingresso não confirmado"
+  4. O ingresso já passou pelo check-in: "Ingresso já utilizado"
+  5. Nenhuma das anteriores: "Entrada liberada"
+- Só "Entrada liberada" registra o check-in; tentativas simultâneas do mesmo código liberam a entrada uma única vez
+- O código digitado ignora espaços nas pontas e diferença entre maiúsculas e minúsculas
+
+**Experiência:**
+- Um campo e um botão; a mensagem aparece na mesma página e o campo é limpo para o próximo código
+- O campo continua disponível em eventos cancelados e a lista acima se aplica
+
+**Tratamento de Erros:**
+- Código vazio: "Informe o código do ingresso"
+- Código desconhecido ou de outro evento: "Ingresso inválido para este evento", sem revelar nada sobre o outro evento
+- Evento de outro organizador: sem formulário de check-in e sem dados
+
+### F06. Cancelamento de Evento
+
+**Consome:**
+- F02: registro do evento (identificador, dono, estado); página de gestão
+- F03: registros de ingresso (evento, status)
+
+**Fornece:**
+- Estado cancelado do evento e ingressos resolvidos, estornados e cancelados (usado por F07)
+
+**Capacidades:**
+- Só um evento publicado pode ser cancelado, pelo dono, e é irreversível (R11)
+- O evento sai da vitrine e da listagem de parceiros, não vende mais e não pode ser editado nem republicado (R11)
+- Em até 10 segundos, ingressos confirmados viram estornados e pendentes viram cancelados (R11)
+- Respostas do gateway que chegam depois não mudam nada (R11)
+- Uma compra simultânea ao cancelamento é recusada ou resolvida por ele; nenhum ingresso fica pendente ou confirmado
+- As vagas disponíveis passam a zero (R05)
+
+**Experiência:**
+- Botão "Cancelar evento" na página de gestão de um evento publicado, com confirmação avisando que não pode ser desfeito
+- Depois de cancelar, a página mostra o evento como cancelado, sem ações de editar, publicar ou cancelar
+
+**Tratamento de Erros:**
+- Cancelar um rascunho ou evento já cancelado: recusado, nada muda
+- Edição enviada de uma página aberta antes do cancelamento: "Evento cancelado", nada é salvo
+- Falha no meio da operação: nem o evento nem os ingressos mudam; o organizador pode tentar de novo
+
+### F07. Painel do Evento
+
+**Consome:**
+- F02: registro do evento (lotação, estado); página de gestão
+- F03: registros de ingresso (status, preço pago, canal de venda); vagas disponíveis
+- F04: ingressos do canal parceiro
+- F05: hora do check-in nos ingressos
+- F06: estado cancelado do evento; status estornado e cancelado dos ingressos
+
+**Capacidades:**
+- Seis números, contando vendas da vitrine e de parceiros (R12):
+  - Confirmados: ingressos confirmados, inclusive os que já fizeram check-in
+  - Pendentes: ingressos pendentes
+  - Check-ins: ingressos confirmados que fizeram check-in
+  - Vagas disponíveis: lotação menos vagas ocupadas; zero se cancelado (R05)
+  - Receita: soma do preço pago pelos ingressos confirmados, no formato "R$ 0,00"
+  - Estornados: ingressos estornados
+
+**Experiência:**
+- O painel fica na página de gestão e é calculado a cada carregamento
+
+## 7. Fora de Escopo
+
+**Ambiente**
+- Deploy ou qualquer ambiente além do local
+
+**Pagamentos e comunicação**
+- Gateway de pagamento real, e-mail e notificações
 
 **Interface**
-- Mobile app, visual design quality, real-time updates, time zone handling beyond one fixed zone
+- App mobile, qualidade visual, atualização em tempo real, fuso horário além de um fuso fixo
 
-**Accounts**
-- Organizer registration through the product, password recovery, account editing
+**Contas**
+- Cadastro de organizador pelo produto, recuperação de senha, edição de conta
 
-**Ticketing**
-- More than one ticket per purchase, seat maps, cancellation or transfer of a ticket by the participant, undoing a check-in, unpublishing or deleting an event
+**Ingressos**
+- Mais de um ingresso por compra, mapa de assentos, cancelamento ou transferência de ingresso pelo participante, desfazer check-in, despublicar ou excluir evento
 
-## 8. Dependency Graph
+## 8. Grafo de Dependências
 
-| # | Feature | Priority | Dependencies |
-|---|---------|----------|--------------|
-| F01 | Foundation and Accounts | 1 | None |
-| F02 | Event Management and Storefront | 1 | F01 |
-| F03 | Ticket Purchase and Payment Gateway | 1 | F01, F02 |
-| F04 | Partner API | 1 | F02, F03 |
+| # | Feature | Prioridade | Dependências |
+|---|---------|------------|--------------|
+| F01 | Base e Contas | 1 | Nenhuma |
+| F02 | Gestão de Eventos e Vitrine | 1 | F01 |
+| F03 | Compra de Ingressos e Gateway de Pagamento | 1 | F01, F02 |
+| F04 | API de Parceiros | 1 | F02, F03 |
 | F05 | Check-in | 1 | F02, F03 |
-| F06 | Event Cancellation | 1 | F02, F03 |
-| F07 | Event Dashboard | 1 | F02, F03, F04, F05, F06 |
+| F06 | Cancelamento de Evento | 1 | F02, F03 |
+| F07 | Painel do Evento | 1 | F02, F03, F04, F05, F06 |
 
 ### Foundation Features
-These features set up shared project infrastructure. In a greenfield project they must be implemented sequentially before or alongside any feature that depends on them:
-- **F01 Foundation and Accounts** — application scaffolding, database, authentication, seed, start/stop/gate commands and `AGENTS.md`
+Estas features montam a infraestrutura compartilhada do projeto. Num projeto novo, são implementadas em sequência, antes de qualquer feature que dependa delas:
+- **F01 Base e Contas** — estrutura da aplicação, banco, autenticação, seed, comandos de subir, derrubar e gates, e `AGENTS.md`
 
 ### Execution Waves
-Features within the same wave can be built in parallel. A wave starts only after every feature in earlier waves is complete.
+Features da mesma wave podem ser feitas em paralelo. Uma wave só começa depois que todas as features das anteriores estiverem prontas.
 
-**Note:** Foundation features cannot run in parallel in a greenfield project even if they appear together in a wave — they share scaffolding files and must be implemented sequentially until the base is in place.
+**Nota:** features de fundação não rodam em paralelo num projeto novo, mesmo que apareçam juntas numa wave — elas compartilham arquivos de estrutura e são implementadas em sequência até a base existir.
 
 - **Wave 1**: F01
 - **Wave 2**: F02
@@ -356,99 +356,99 @@ Features within the same wave can be built in parallel. A wave starts only after
 - **Wave 4**: F04, F05, F06
 - **Wave 5**: F07
 
-### Priority levels
-- **1** = Essential — product does not work without it
-- **2** = Important — significant value addition
-- **3** = Desirable — incremental improvement
+### Níveis de prioridade
+- **1** = Essencial — o produto não funciona sem ela
+- **2** = Importante — acréscimo significativo de valor
+- **3** = Desejável — melhoria incremental
 
 ```mermaid
 graph TD
-  F01[Foundation] --> F02[Events]
-  F01 --> F03[Purchase]
+  F01[Base] --> F02[Eventos]
+  F01 --> F03[Compra]
   F02 --> F03
-  F02 --> F04[Partner API]
+  F02 --> F04[API Parceiros]
   F03 --> F04
   F02 --> F05[Check-in]
   F03 --> F05
-  F02 --> F06[Cancellation]
+  F02 --> F06[Cancelamento]
   F03 --> F06
-  F02 --> F07[Dashboard]
+  F02 --> F07[Painel]
   F03 --> F07
   F04 --> F07
   F05 --> F07
   F06 --> F07
 ```
 
-## 9. Acceptance Criteria
+## 9. Critérios de Aceite
 
-### F01. Foundation and Accounts
-- [ ] On a clean clone, the single start command makes the product reachable with seed loaded and no other step
-- [ ] The stop command leaves no product port answering and no project container running
-- [ ] Starting again after stopping succeeds, the seed runs again without error and seed credentials still work
-- [ ] The gate command runs automated tests and passes on main
-- [ ] The product starts and runs with no real payment key
-- [ ] Root `AGENTS.md` lists the start, stop and gate commands and the artifact map
-- [ ] A new participant registers, logs out and logs in; a duplicate email is rejected
-- [ ] A wrong password is rejected with "E-mail ou senha inválidos"
-- [ ] Participants and visitors cannot open any organizer area address (R13)
+### F01. Base e Contas
+- [ ] Em um clone limpo, o único comando de subida deixa o produto acessível, com a seed carregada e sem nenhum outro passo
+- [ ] O comando de derrubar não deixa nenhuma porta do produto respondendo nem container do projeto rodando
+- [ ] Subir de novo depois de derrubar funciona, a seed roda de novo sem erro e as credenciais da seed continuam funcionando
+- [ ] O comando de gates roda testes automatizados e passa na main
+- [ ] O produto sobe e roda sem nenhuma chave de pagamento real
+- [ ] O `AGENTS.md` da raiz lista os comandos de subir, derrubar e gates e o mapa dos artefatos
+- [ ] Um participante novo se cadastra, sai e entra; um e-mail duplicado é rejeitado
+- [ ] Senha errada é rejeitada com "E-mail ou senha inválidos"
+- [ ] Participantes e visitantes não abrem nenhum endereço da área de organizador (R13)
 
-### F02. Event Management and Storefront
-- [ ] Creating or editing an event with a past start date is rejected; capacity below 1 or price zero or less is rejected (R01)
-- [ ] A new event is a draft and is not on the storefront; after publishing it is (R02)
-- [ ] With occupied seats above the new value, reducing capacity is rejected; increasing is accepted (R03)
-- [ ] Each event has its own management page URL with edit and publish actions (R04)
-- [ ] Organizer B neither lists organizer A's events nor sees any of their data by direct URL (R13)
+### F02. Gestão de Eventos e Vitrine
+- [ ] Criar ou editar evento com data de início no passado é rejeitado; lotação menor que 1 ou preço zero ou menor é rejeitado (R01)
+- [ ] Um evento novo é rascunho e não aparece na vitrine; depois de publicado, aparece (R02)
+- [ ] Com mais vagas ocupadas que o novo valor, reduzir a lotação é rejeitado; aumentar é aceito (R03)
+- [ ] Cada evento tem uma URL própria de página de gestão com ações de editar e publicar (R04)
+- [ ] O organizador B não lista os eventos do organizador A nem vê dados deles pela URL direta (R13)
 
-### F03. Ticket Purchase and Payment Gateway
-- [ ] A storefront purchase with a card ending 0001 is born pending, becomes confirmed within 5 seconds, and shows in "Meus ingressos" with event, status and code (R06, R08, R09)
-- [ ] A pending ticket occupies a seat; a decline sets "recusado" and frees it (R05, R06, R08)
-- [ ] The purchase response arrives before the gateway answer for a card ending 0003 or 0004 (R06)
-- [ ] With no seats the storefront shows "Ingressos esgotados" (R07)
-- [ ] 30 simultaneous purchase operations on a 5-seat event create exactly 5 tickets, in at least 5 consecutive rounds (R07)
-- [ ] A card without 16 digits creates no ticket
-- [ ] All ticket codes are unique (R09)
-- [ ] A pending ticket still gets its gateway answer after the product restarts (R08)
+### F03. Compra de Ingressos e Gateway de Pagamento
+- [ ] Uma compra na vitrine com cartão final 0001 nasce pendente, fica confirmada em até 5 segundos e aparece em "Meus ingressos" com evento, status e código (R06, R08, R09)
+- [ ] Um ingresso pendente ocupa vaga; a recusa marca "recusado" e libera a vaga (R05, R06, R08)
+- [ ] A resposta da compra chega antes da resposta do gateway para cartão final 0003 ou 0004 (R06)
+- [ ] Sem vagas, a vitrine mostra "Ingressos esgotados" (R07)
+- [ ] 30 operações de compra simultâneas em um evento de 5 lugares criam exatamente 5 ingressos, em pelo menos 5 rodadas seguidas (R07)
+- [ ] Um cartão sem 16 dígitos não cria ingresso
+- [ ] Todos os códigos de ingresso são únicos (R09)
+- [ ] Um ingresso pendente ainda recebe a resposta do gateway depois que o produto reinicia (R08)
 
-### F04. Partner API
-- [ ] The three routes return the exact fields, HTTP statuses and error codes of the contract
-- [ ] Each of the three routes returns 401 `unauthorized` without key and with a wrong key
-- [ ] A draft event is absent from the listing and a published one is present with correct `priceCents` and `availableSeats` (R02, R05)
-- [ ] A card "123" returns 422 `invalid_request`; an unknown ticket returns 404 `ticket_not_found`
-- [ ] Purchasing a draft, unknown or cancelled event returns 404 `event_not_available`; a full event returns 409 `sold_out` (R07)
-- [ ] In two rounds, each on a new 5-seat event, 30 simultaneous purchases give exactly 5 responses 202 and 25 responses 409 (R07)
+### F04. API de Parceiros
+- [ ] As três rotas devolvem exatamente os campos, status HTTP e códigos de erro do contrato
+- [ ] Cada uma das três rotas responde 401 `unauthorized` sem chave e com chave errada
+- [ ] Um evento em rascunho não aparece na listagem e um publicado aparece com `priceCents` e `availableSeats` corretos (R02, R05)
+- [ ] Um cartão "123" responde 422 `invalid_request`; um ingresso desconhecido responde 404 `ticket_not_found`
+- [ ] Comprar evento rascunho, desconhecido ou cancelado responde 404 `event_not_available`; evento lotado responde 409 `sold_out` (R07)
+- [ ] Em duas rodadas, cada uma em um evento novo de 5 lugares, 30 compras simultâneas dão exatamente 5 respostas 202 e 25 respostas 409 (R07)
 
 ### F05. Check-in
-- [ ] A confirmed ticket shows "Entrada liberada" once, then "Ingresso já utilizado" (R10)
-- [ ] A pending or declined ticket shows "Ingresso não confirmado" (R10)
-- [ ] An unknown code, or a code of another event, shows "Ingresso inválido para este evento" (R10)
-- [ ] On a cancelled event, a ticket of that event shows "Evento cancelado" (R10)
-- [ ] Two simultaneous check-ins of one code release entry only once
+- [ ] Um ingresso confirmado mostra "Entrada liberada" uma vez e depois "Ingresso já utilizado" (R10)
+- [ ] Um ingresso pendente ou recusado mostra "Ingresso não confirmado" (R10)
+- [ ] Um código desconhecido, ou de outro evento, mostra "Ingresso inválido para este evento" (R10)
+- [ ] Em um evento cancelado, um ingresso daquele evento mostra "Evento cancelado" (R10)
+- [ ] Dois check-ins simultâneos do mesmo código liberam a entrada só uma vez
 
-### F06. Event Cancellation
-- [ ] Cancelling a published event turns confirmed tickets into refunded and pending into cancelled within 10 seconds (R11)
-- [ ] After the outstanding gateway answers arrive, those statuses do not change (R11)
-- [ ] The cancelled event leaves the storefront, refuses purchases, and cannot be edited, republished or cancelled again (R02, R11)
-- [ ] A draft cannot be cancelled (R11)
-- [ ] A cancelled event has zero available seats (R05)
+### F06. Cancelamento de Evento
+- [ ] Cancelar um evento publicado transforma confirmados em estornados e pendentes em cancelados em até 10 segundos (R11)
+- [ ] Depois que as respostas pendentes do gateway chegam, esses status não mudam (R11)
+- [ ] O evento cancelado sai da vitrine, recusa compras e não pode ser editado, republicado nem cancelado de novo (R02, R11)
+- [ ] Um rascunho não pode ser cancelado (R11)
+- [ ] Um evento cancelado tem zero vagas disponíveis (R05)
 
-### F07. Event Dashboard
-- [ ] With 3 confirmed tickets bought at R$ 100,00, R$ 100,00 and R$ 150,00 the revenue is "R$ 350,00" (R03, R12)
-- [ ] Declined and pending tickets add nothing to revenue (R12)
-- [ ] A checked-in ticket counts in both Confirmados and Check-ins (R12)
-- [ ] After cancellation with one refunded ticket the panel shows Confirmados 0, Pendentes 0, Check-ins 0, Vagas disponíveis 0, Receita "R$ 0,00", Estornados 1 (R05, R12)
+### F07. Painel do Evento
+- [ ] Com 3 ingressos confirmados comprados a R$ 100,00, R$ 100,00 e R$ 150,00, a receita é "R$ 350,00" (R03, R12)
+- [ ] Ingressos recusados e pendentes não somam na receita (R12)
+- [ ] Um ingresso com check-in conta em Confirmados e em Check-ins (R12)
+- [ ] Após o cancelamento com um ingresso estornado, o painel mostra Confirmados 0, Pendentes 0, Check-ins 0, Vagas disponíveis 0, Receita "R$ 0,00", Estornados 1 (R05, R12)
 
-### Cross-Feature Integration
-- [ ] F01 → F02: an event created by seeded organizer A belongs to A, appears in A's list and not in B's (R13)
-- [ ] F01 → F03: a ticket bought by a newly registered participant appears in that participant's "Meus ingressos" and in no other participant's (R09)
-- [ ] F02 → F03: a purchase stores the event's current price, respects its capacity, and is refused for a draft event; a later price change does not alter the stored value (R02, R03)
-- [ ] F02 → F04: an event created and published in the organizer area appears in the partner listing with the same name, start date and price (R02)
-- [ ] F03 → F04: a partner purchase creates a ticket whose code and status, read through the API, follow the gateway answer, and it lowers `availableSeats` (R06, R08)
-- [ ] F02 → F05: the check-in on the management page accepts codes only for that event and only for its owner (R04, R10, R13)
-- [ ] F03 → F05: a ticket bought and confirmed through the purchase flow gets "Entrada liberada" with the code shown to the buyer (R09, R10)
-- [ ] F02 → F06: cancelling from the management page blocks further edits of that event and removes it from the storefront (R04, R11)
-- [ ] F03 → F06: a ticket pending at cancellation time stays cancelled after its gateway answer arrives (R08, R11)
-- [ ] F02 → F07: the panel appears on the management page, is visible only to the owner, and reflects a capacity edit in Vagas disponíveis (R04, R12, R13)
-- [ ] F03 → F07: after real purchases, all figures match the ticket statuses and prices paid (R12)
-- [ ] F04 → F07: partner purchases count in the panel, can be checked in, and are refunded or cancelled by event cancellation like storefront tickets (R11, R12)
-- [ ] F05 → F07: each released check-in raises Check-ins by 1; a refused one does not (R10, R12)
-- [ ] F06 → F07: after cancellation the panel counts refunds as Estornados and not as Receita, the partner listing omits the event, partner purchase returns `event_not_available`, and check-in shows "Evento cancelado" (R10, R11, R12)
+### Integração entre Features
+- [ ] F01 → F02: um evento criado pelo organizador A da seed pertence a A, aparece na lista de A e não na de B (R13)
+- [ ] F01 → F03: um ingresso comprado por um participante recém-cadastrado aparece em "Meus ingressos" dele e de nenhum outro participante (R09)
+- [ ] F02 → F03: a compra guarda o preço atual do evento, respeita a lotação e é recusada para rascunho; uma mudança de preço posterior não altera o valor guardado (R02, R03)
+- [ ] F02 → F04: um evento criado e publicado na área de organizador aparece na listagem de parceiros com o mesmo nome, data de início e preço (R02)
+- [ ] F03 → F04: uma compra de parceiro cria um ingresso cujo código e status, lidos pela API, seguem a resposta do gateway, e reduz `availableSeats` (R06, R08)
+- [ ] F02 → F05: o check-in na página de gestão aceita códigos só daquele evento e só do dono (R04, R10, R13)
+- [ ] F03 → F05: um ingresso comprado e confirmado pelo fluxo de compra recebe "Entrada liberada" com o código mostrado ao comprador (R09, R10)
+- [ ] F02 → F06: cancelar pela página de gestão bloqueia novas edições do evento e o remove da vitrine (R04, R11)
+- [ ] F03 → F06: um ingresso pendente no momento do cancelamento continua cancelado depois que a resposta do gateway chega (R08, R11)
+- [ ] F02 → F07: o painel aparece na página de gestão, é visível só para o dono e reflete uma edição de lotação em Vagas disponíveis (R04, R12, R13)
+- [ ] F03 → F07: após compras reais, todos os números batem com os status e preços pagos dos ingressos (R12)
+- [ ] F04 → F07: compras de parceiro contam no painel, podem fazer check-in e são estornadas ou canceladas pelo cancelamento como as da vitrine (R11, R12)
+- [ ] F05 → F07: cada check-in liberado soma 1 em Check-ins; um recusado não soma (R10, R12)
+- [ ] F06 → F07: após o cancelamento o painel conta estornos em Estornados e não em Receita, a listagem de parceiros omite o evento, a compra de parceiro responde `event_not_available` e o check-in mostra "Evento cancelado" (R10, R11, R12)

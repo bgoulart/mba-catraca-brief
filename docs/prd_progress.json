@@ -4,7 +4,7 @@
   "generated_at": "2026-12-23T21:32:13Z",
   "features": {
     "F01": {
-      "name": "Foundation and Accounts",
+      "name": "Base e Contas",
       "priority": 1,
       "wave": 1,
       "dependencies": [],
@@ -13,11 +13,11 @@
       "failure_reason": null,
       "report_path": null,
       "started_at": null,
-      "updated_at": "2026-12-23T21:32:13Z",
+      "updated_at": "2026-12-23T21:45:19Z",
       "completed_at": null
     },
     "F02": {
-      "name": "Event Management and Storefront",
+      "name": "Gestão de Eventos e Vitrine",
       "priority": 1,
       "wave": 2,
       "dependencies": [
@@ -28,11 +28,11 @@
       "failure_reason": null,
       "report_path": null,
       "started_at": null,
-      "updated_at": "2026-12-23T21:32:13Z",
+      "updated_at": "2026-12-23T21:45:19Z",
       "completed_at": null
     },
     "F03": {
-      "name": "Ticket Purchase and Payment Gateway",
+      "name": "Compra de Ingressos e Gateway de Pagamento",
       "priority": 1,
       "wave": 3,
       "dependencies": [
@@ -44,11 +44,11 @@
       "failure_reason": null,
       "report_path": null,
       "started_at": null,
-      "updated_at": "2026-12-23T21:32:13Z",
+      "updated_at": "2026-12-23T21:45:19Z",
       "completed_at": null
     },
     "F04": {
-      "name": "Partner API",
+      "name": "API de Parceiros",
       "priority": 1,
       "wave": 4,
       "dependencies": [
@@ -60,7 +60,7 @@
       "failure_reason": null,
       "report_path": null,
       "started_at": null,
-      "updated_at": "2026-12-23T21:32:13Z",
+      "updated_at": "2026-12-23T21:45:19Z",
       "completed_at": null
     },
     "F05": {
@@ -80,7 +80,7 @@
       "completed_at": null
     },
     "F06": {
-      "name": "Event Cancellation",
+      "name": "Cancelamento de Evento",
       "priority": 1,
       "wave": 4,
       "dependencies": [
@@ -92,11 +92,11 @@
       "failure_reason": null,
       "report_path": null,
       "started_at": null,
-      "updated_at": "2026-12-23T21:32:13Z",
+      "updated_at": "2026-12-23T21:45:19Z",
       "completed_at": null
     },
     "F07": {
-      "name": "Event Dashboard",
+      "name": "Painel do Evento",
       "priority": 1,
       "wave": 5,
       "dependencies": [
@@ -111,7 +111,7 @@
       "failure_reason": null,
       "report_path": null,
       "started_at": null,
-      "updated_at": "2026-12-23T21:32:13Z",
+      "updated_at": "2026-12-23T21:45:19Z",
       "completed_at": null
     }
   }

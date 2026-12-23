@@ -1,12 +1,12 @@
-# Implementation Plan: Check-in
+# Plano de Implementação: Check-in
 
-**Prerequisites:**
-- F01, F02 and F03 delivered
+**Pré-requisitos:**
+- F01, F02 e F03 entregues
 
-### Stage 1: Rule
+### Etapa 1: Regra
 
-**1. Check-in service** - Implement the ordered decision and the atomic record.
+**1. Serviço de check-in** - Implementar a decisão ordenada e o registro atômico.
 
-### Stage 2: Page
+### Etapa 2: Página
 
-**2. Check-in section** - Add the route and the management page section.
+**2. Seção de check-in** - Adicionar a rota e a seção na página de gestão.
