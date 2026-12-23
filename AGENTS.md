@@ -14,6 +14,7 @@ Rodar na raiz do repositório. Precisam apenas de Docker com Compose, Git e Node
 
 - O produto fica em `http://localhost:3000`; a saúde, em `/health`.
 - `down.sh` mantém o volume do banco. Para começar do zero: `docker compose down --volumes`.
+- O ambiente não exige variáveis. `PARTNER_API_KEY` troca a chave de parceiro e `GATEWAY_DELAY_SCALE` encurta os prazos do gateway em testes; sem elas, valem os padrões do `README.md`.
 - O `up.sh` reconstrói a imagem; rode-o de novo depois de alterar o código.
 - Os gates usam o projeto compose `catraca-test`, com banco efêmero e sem portas. Não rode duas execuções ao mesmo tempo, nem de worktrees diferentes: elas dividem o mesmo projeto. O mesmo vale para o produto (projeto `catraca`, porta 3000).
 
@@ -27,6 +28,8 @@ Rodar na raiz do repositório. Precisam apenas de Docker com Compose, Git e Node
 - Migrações são arquivos SQL numerados em `src/db/migrations/`, aplicados na inicialização, em ordem, uma vez. Não altere uma migração já integrada.
 - A seed (`src/db/seed.ts`) precisa poder rodar de novo sem erro.
 - Testes ficam em `tests/unit/` e `tests/integration/` e rodam contra um PostgreSQL real.
+- Toda venda passa por `purchaseTicket`. Quem grava com base na contagem de vagas (compra, edição de lotação, cancelamento) trava antes a linha do evento com `SELECT … FOR UPDATE` (R07).
+- Status de ingresso só sai de `pending` pela liquidação (`settle`) ou pelo cancelamento; a liquidação não muda ingresso que já saiu de `pending` (R11).
 - Dinheiro é inteiro em centavos. Tempo é `timestamptz`; entrada e exibição usam o fuso fixo `America/Sao_Paulo`.
 - IDs são strings aleatórias com prefixo (`usr_`, `evt_`, `tkt_`), geradas por `newId`.
 - Quem implementa uma feature não a avalia. Relatório de avaliação commitado não se altera.
@@ -35,6 +38,7 @@ Rodar na raiz do repositório. Precisam apenas de Docker com Compose, Git e Node
 
 | Artefato | Caminho |
 |---|---|
+| Visão geral, endereços, credenciais e decisões | `README.md` |
 | Brief (regras R01–R13 e fluxo do avaliador) | `docs/brief.md` |
 | PRD (features, dependências, waves, critérios) | `docs/prd.md` |
 | Arquivo de estado do projeto | `docs/prd_progress.json` |
@@ -50,7 +54,9 @@ Rodar na raiz do repositório. Precisam apenas de Docker com Compose, Git e Node
 |---|---|
 | `src/server.ts`, `src/app.ts`, `src/config.ts` | Inicialização, registro de rotas, ambiente |
 | `src/db/` | Conexão, migrações, seed |
-| `src/domain/` | Contas, sessões, eventos e vagas |
+| `src/domain/` | Contas, sessões, eventos, vagas, compra, gateway, liquidação, check-in, cancelamento e painel |
+| `src/api/partner.ts` | API de parceiros, sob `/api/partner` |
+| `src/worker/gateway-worker.ts` | Liquida as cobranças vencidas do gateway simulado |
 | `src/web/` | Layout, guardas e rotas HTML |
 | `src/web/management/` | Página de gestão do evento. Cada bloco é um módulo em `sections/`, listado em `sections/index.ts` |
-| `tests/` | Testes unitários e de integração; `tests/fixtures/` tem estados prontos em SQL |
+| `tests/` | Testes unitários e de integração; `tests/fixtures/` tem estados prontos em SQL; `tests/integration/flow.test.ts` percorre o fluxo do avaliador por HTTP |
