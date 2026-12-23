@@ -50,6 +50,7 @@ Rodar na raiz do repositório. Precisam apenas de Docker com Compose, Git e Node
 |---|---|
 | `src/server.ts`, `src/app.ts`, `src/config.ts` | Inicialização, registro de rotas, ambiente |
 | `src/db/` | Conexão, migrações, seed |
-| `src/domain/` | Contas e sessões |
+| `src/domain/` | Contas, sessões, eventos e vagas |
 | `src/web/` | Layout, guardas e rotas HTML |
-| `tests/` | Testes unitários e de integração |
+| `src/web/management/` | Página de gestão do evento. Cada bloco é um módulo em `sections/`, listado em `sections/index.ts` |
+| `tests/` | Testes unitários e de integração; `tests/fixtures/` tem estados prontos em SQL |

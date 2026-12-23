@@ -2,32 +2,12 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type pg from "pg";
 import { createSession, deleteSession, SESSION_TTL_SECONDS } from "../../domain/sessions.js";
 import { authenticate, registerParticipant, type RegistrationErrors } from "../../domain/users.js";
+import { formField, input } from "../forms.js";
 import { SESSION_COOKIE } from "../guards.js";
 import { html, type SafeHtml } from "../html.js";
 import { sendPage } from "../layout.js";
 
 const cookieOptions = { path: "/", httpOnly: true, sameSite: "lax" } as const;
-
-function formField(body: unknown, name: string): string {
-  const value = (body as Record<string, unknown> | null | undefined)?.[name];
-  return typeof value === "string" ? value : "";
-}
-
-interface InputOptions {
-  label: string;
-  name: string;
-  type: "text" | "email" | "password";
-  value?: string;
-  error?: string | undefined;
-}
-
-function input({ label, name, type, value = "", error }: InputOptions): SafeHtml {
-  return html`<div class="field">
-    <label for="${name}">${label}</label>
-    <input id="${name}" name="${name}" type="${type}" value="${value}" />
-    ${error && html`<span class="error">${error}</span>`}
-  </div>`;
-}
 
 interface FormState {
   name?: string;

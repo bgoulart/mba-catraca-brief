@@ -2,7 +2,7 @@
 
 Venda de ingressos para eventos pequenos: shows em bar, workshops e meetups. MVP construído por agentes a partir do [brief](docs/brief.md).
 
-**Estado:** a base e as contas (F01) estão implementadas. Eventos, compra, API de parceiros, check-in, cancelamento e painel chegam nas features F02 a F07. O estado de cada uma está em [`docs/prd_progress.json`](docs/prd_progress.json).
+**Estado:** a base e as contas (F01) e a gestão de eventos com a vitrine (F02) estão implementadas. Compra, API de parceiros, check-in, cancelamento e painel chegam nas features F03 a F07. O estado de cada uma está em [`docs/prd_progress.json`](docs/prd_progress.json).
 
 ## Como rodar
 
