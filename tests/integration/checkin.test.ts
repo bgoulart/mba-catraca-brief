@@ -1,5 +1,6 @@
+import { readFile } from "node:fs/promises";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { seed } from "../../src/db/seed.js";
+import { seed, SEED_PASSWORD } from "../../src/db/seed.js";
 import { checkIn } from "../../src/domain/checkin.js";
 import type { Event } from "../../src/domain/events.js";
 import { purchaseTicket, type Ticket } from "../../src/domain/purchase.js";
@@ -95,5 +96,89 @@ describe("regra do check-in (R10)", () => {
     );
     expect(results.filter((result) => result === "admitted")).toHaveLength(1);
     expect(results.filter((result) => result === "already_used")).toHaveLength(9);
+  });
+});
+
+function post(url: string, fields: Record<string, string>, session?: string) {
+  return context.app.inject({
+    method: "POST",
+    url,
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    payload: new URLSearchParams(fields).toString(),
+    cookies: session ? { catraca_session: session } : {},
+  });
+}
+
+async function login(email: string, password = SEED_PASSWORD): Promise<string> {
+  const response = await post("/entrar", { email, password });
+  return response.cookies[0]!.value;
+}
+
+const submit = (eventId: string, code: string, session?: string) =>
+  post(`/organizador/eventos/${eventId}/checkin`, { code }, session);
+
+/** Carrega a fixture dos pré-requisitos do contrato, com eventos do organizador A. */
+async function loadFixture(): Promise<string> {
+  const file = new URL("../fixtures/checkin-events.sql", import.meta.url);
+  await context.pool.query(await readFile(file, "utf8"));
+  return login("organizador-a@catraca.test");
+}
+
+describe("check-in na página de gestão", () => {
+  const E1 = "evt_fixture_checkin_e1";
+
+  it("oferece o campo e mostra cada mensagem", async () => {
+    const owner = await loadFixture();
+    const page = await context.app.inject({
+      url: `/organizador/eventos/${E1}`,
+      cookies: { catraca_session: owner },
+    });
+    expect(page.body).toContain(`action="/organizador/eventos/${E1}/checkin"`);
+    expect(page.body).toContain('name="code"');
+
+    for (const [code, message] of [
+      ["", "Informe o código do ingresso"],
+      ["ZZZZZZZZ", "Ingresso inválido para este evento"],
+      ["CKBCNF22", "Ingresso inválido para este evento"],
+      ["CKAPEN22", "Ingresso não confirmado"],
+      ["CKADEC22", "Ingresso não confirmado"],
+      ["CKACNF22", "Entrada liberada"],
+      [" ckacnf22 ", "Ingresso já utilizado"],
+    ] as const) {
+      const response = await submit(E1, code, owner);
+      expect(response.statusCode).toBe(200);
+      expect(response.body).toContain(message);
+    }
+
+    const cancelled = await submit("evt_fixture_checkin_cancelado", "CKCCNF22", owner);
+    expect(cancelled.body).toMatch(/role="alert">Evento cancelado</);
+  });
+
+  it("a fixture volta ao estado inicial quando roda de novo", async () => {
+    const owner = await loadFixture();
+    await submit(E1, "CKACNF22", owner);
+    await loadFixture();
+    expect((await submit(E1, "CKACNF22", owner)).body).toContain("Entrada liberada");
+  });
+
+  it("10 envios simultâneos liberam a entrada uma vez", async () => {
+    const owner = await loadFixture();
+    const bodies = await Promise.all(
+      Array.from({ length: 10 }, async () => (await submit(E1, "CKASMT22", owner)).body),
+    );
+    expect(bodies.filter((body) => body.includes("Entrada liberada"))).toHaveLength(1);
+    expect(bodies.filter((body) => body.includes("Ingresso já utilizado"))).toHaveLength(9);
+  });
+
+  it("quem não é o dono não faz check-in (R13)", async () => {
+    await loadFixture();
+    const other = await submit(E1, "CKACNF22", await login("organizador-b@catraca.test"));
+    expect(other.statusCode).toBe(404);
+    expect(other.body).not.toContain("Check-in E1");
+
+    const participant = await login("participante@catraca.test");
+    expect((await submit(E1, "CKACNF22", participant)).statusCode).toBe(403);
+    expect((await submit(E1, "CKACNF22")).headers.location).toBe("/entrar");
+    expect((await getTicket(context.pool, "tkt_fixture_e1_confirmado"))!.checkedInAt).toBeNull();
   });
 });

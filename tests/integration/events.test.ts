@@ -222,7 +222,10 @@ describe("editar", () => {
       const response = await post(`${url}/${action}`, { ...jazz, name: "Outro" }, organizerA);
       expect(response.statusCode, action).toBe(409);
       expect(response.body, action).toContain("Evento cancelado");
-      expect(response.body, action).not.toContain(`action="${url}/`);
+      // O campo de check-in (F05) continua visível no evento cancelado.
+      for (const gone of ["editar", "publicar"]) {
+        expect(response.body, action).not.toContain(`action="${url}/${gone}"`);
+      }
     }
     expect(await stored(idOf(url))).toMatchObject({ name: "Jazz no Porão", state: "cancelled" });
     expect((await get("/")).body).not.toContain("Jazz no Porão");
