@@ -29,6 +29,12 @@ export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
+export function isValidEmail(email: string): boolean {
+  const normalized = normalizeEmail(email);
+  // O PostgreSQL não aceita o caractere nulo em texto.
+  return normalized.length <= 254 && !normalized.includes("\0") && EMAIL_PATTERN.test(normalized);
+}
+
 export function validateRegistration(input: Registration): RegistrationErrors {
   const errors: RegistrationErrors = {};
   const nameLength = [...input.name.trim()].length;
@@ -37,7 +43,7 @@ export function validateRegistration(input: Registration): RegistrationErrors {
 
   const email = normalizeEmail(input.email);
   if (!email) errors.email = "Informe o e-mail";
-  else if (email.length > 254 || !EMAIL_PATTERN.test(email)) errors.email = "E-mail inválido";
+  else if (!isValidEmail(email)) errors.email = "E-mail inválido";
 
   if (!input.password) errors.password = "Informe a senha";
   else if (input.password.length < 8 || input.password.length > 72) {

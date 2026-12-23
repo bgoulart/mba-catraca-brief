@@ -55,13 +55,13 @@
         "F02",
         "F03"
       ],
-      "status": "pending",
+      "status": "done",
       "cycles": 0,
       "failure_reason": null,
-      "report_path": null,
-      "started_at": null,
-      "updated_at": "2026-12-23T21:45:19Z",
-      "completed_at": null
+      "report_path": "docs/F04-api-de-parceiros/eval-report-2026-12-23T22-20-15Z.md",
+      "started_at": "2026-12-23T22:16:30Z",
+      "updated_at": "2026-12-23T22:22:30Z",
+      "completed_at": "2026-12-23T22:22:30Z"
     },
     "F05": {
       "name": "Check-in",

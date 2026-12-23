@@ -2,6 +2,8 @@ import cookie from "@fastify/cookie";
 import formbody from "@fastify/formbody";
 import Fastify, { type FastifyInstance } from "fastify";
 import type pg from "pg";
+import { partnerRoutes } from "./api/partner.js";
+import { loadConfig } from "./config.js";
 import { loadUser, requireOrganizer } from "./web/guards.js";
 import { html } from "./web/html.js";
 import { sendPage } from "./web/layout.js";
@@ -13,9 +15,14 @@ import { storefrontRoutes } from "./web/routes/storefront.js";
 export interface AppOptions {
   pool: pg.Pool;
   logger?: boolean;
+  partnerApiKey?: string;
 }
 
-export async function buildApp({ pool, logger = false }: AppOptions): Promise<FastifyInstance> {
+export async function buildApp({
+  pool,
+  logger = false,
+  partnerApiKey = loadConfig().partnerApiKey,
+}: AppOptions): Promise<FastifyInstance> {
   const app = Fastify({ logger });
   await app.register(cookie);
   await app.register(formbody);
@@ -46,6 +53,7 @@ export async function buildApp({ pool, logger = false }: AppOptions): Promise<Fa
   authRoutes(app, pool);
   organizerRoutes(app, pool);
   purchaseRoutes(app, pool);
+  await app.register(partnerRoutes(pool, partnerApiKey), { prefix: "/api/partner" });
 
   return app;
 }
