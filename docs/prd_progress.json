@@ -1,0 +1,118 @@
+{
+  "schema_version": 1,
+  "prd_path": "docs/prd.md",
+  "generated_at": "2026-12-23T21:32:13Z",
+  "features": {
+    "F01": {
+      "name": "Foundation and Accounts",
+      "priority": 1,
+      "wave": 1,
+      "dependencies": [],
+      "status": "pending",
+      "cycles": 0,
+      "failure_reason": null,
+      "report_path": null,
+      "started_at": null,
+      "updated_at": "2026-12-23T21:32:13Z",
+      "completed_at": null
+    },
+    "F02": {
+      "name": "Event Management and Storefront",
+      "priority": 1,
+      "wave": 2,
+      "dependencies": [
+        "F01"
+      ],
+      "status": "pending",
+      "cycles": 0,
+      "failure_reason": null,
+      "report_path": null,
+      "started_at": null,
+      "updated_at": "2026-12-23T21:32:13Z",
+      "completed_at": null
+    },
+    "F03": {
+      "name": "Ticket Purchase and Payment Gateway",
+      "priority": 1,
+      "wave": 3,
+      "dependencies": [
+        "F01",
+        "F02"
+      ],
+      "status": "pending",
+      "cycles": 0,
+      "failure_reason": null,
+      "report_path": null,
+      "started_at": null,
+      "updated_at": "2026-12-23T21:32:13Z",
+      "completed_at": null
+    },
+    "F04": {
+      "name": "Partner API",
+      "priority": 1,
+      "wave": 4,
+      "dependencies": [
+        "F02",
+        "F03"
+      ],
+      "status": "pending",
+      "cycles": 0,
+      "failure_reason": null,
+      "report_path": null,
+      "started_at": null,
+      "updated_at": "2026-12-23T21:32:13Z",
+      "completed_at": null
+    },
+    "F05": {
+      "name": "Check-in",
+      "priority": 1,
+      "wave": 4,
+      "dependencies": [
+        "F02",
+        "F03"
+      ],
+      "status": "pending",
+      "cycles": 0,
+      "failure_reason": null,
+      "report_path": null,
+      "started_at": null,
+      "updated_at": "2026-12-23T21:32:13Z",
+      "completed_at": null
+    },
+    "F06": {
+      "name": "Event Cancellation",
+      "priority": 1,
+      "wave": 4,
+      "dependencies": [
+        "F02",
+        "F03"
+      ],
+      "status": "pending",
+      "cycles": 0,
+      "failure_reason": null,
+      "report_path": null,
+      "started_at": null,
+      "updated_at": "2026-12-23T21:32:13Z",
+      "completed_at": null
+    },
+    "F07": {
+      "name": "Event Dashboard",
+      "priority": 1,
+      "wave": 5,
+      "dependencies": [
+        "F02",
+        "F03",
+        "F04",
+        "F05",
+        "F06"
+      ],
+      "status": "pending",
+      "cycles": 0,
+      "failure_reason": null,
+      "report_path": null,
+      "started_at": null,
+      "updated_at": "2026-12-23T21:32:13Z",
+      "completed_at": null
+    }
+  }
+}
