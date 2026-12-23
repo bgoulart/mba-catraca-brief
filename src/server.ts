@@ -11,7 +11,7 @@ const pool = createPool(config.databaseUrl);
 await migrate(pool);
 await seed(pool);
 
-const app = await buildApp({ pool, logger: true });
+const app = await buildApp({ pool, logger: true, partnerApiKey: config.partnerApiKey });
 
 const worker = startGatewayWorker(pool, (error) =>
   app.log.error(error, "falha ao processar cobranças"),

@@ -55,13 +55,13 @@
         "F02",
         "F03"
       ],
-      "status": "pending",
+      "status": "done",
       "cycles": 0,
       "failure_reason": null,
-      "report_path": null,
-      "started_at": null,
-      "updated_at": "2026-12-23T21:45:19Z",
-      "completed_at": null
+      "report_path": "docs/F04-api-de-parceiros/eval-report-2026-12-23T22-20-15Z.md",
+      "started_at": "2026-12-23T22:16:30Z",
+      "updated_at": "2026-12-23T22:22:30Z",
+      "completed_at": "2026-12-23T22:22:30Z"
     },
     "F05": {
       "name": "Check-in",
@@ -72,11 +72,11 @@
         "F03"
       ],
       "status": "done",
-      "cycles": 0,
+      "cycles": 1,
       "failure_reason": null,
       "report_path": "docs/F05-check-in/eval-report-2026-12-23T22-22-58Z.md",
       "started_at": "2026-12-23T22:16:16Z",
-      "updated_at": "2026-12-23T22:25:45Z",
+      "updated_at": "2026-12-23T22:26:06Z",
       "completed_at": "2026-12-23T22:25:45Z"
     },
     "F06": {
