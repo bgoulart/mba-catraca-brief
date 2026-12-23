@@ -71,13 +71,13 @@
         "F02",
         "F03"
       ],
-      "status": "implemented",
+      "status": "done",
       "cycles": 0,
       "failure_reason": null,
-      "report_path": null,
+      "report_path": "docs/F05-check-in/eval-report-2026-12-23T22-22-58Z.md",
       "started_at": "2026-12-23T22:16:16Z",
-      "updated_at": "2026-12-23T22:18:47Z",
-      "completed_at": null
+      "updated_at": "2026-12-23T22:25:45Z",
+      "completed_at": "2026-12-23T22:25:45Z"
     },
     "F06": {
       "name": "Cancelamento de Evento",
