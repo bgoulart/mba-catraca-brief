@@ -31,6 +31,41 @@ Pré-requisitos: Linux ou macOS com Docker (e Compose), Git e Node.js LTS. Porta
 
 Chave de parceiro local (`$KEY`, cabeçalho `X-Api-Key`): `catraca-partner-key-local`. Pode ser trocada pela variável de ambiente `PARTNER_API_KEY`.
 
+## API de parceiros
+
+URL base: `http://localhost:3000`, rotas sob `/api/partner`. Toda requisição leva o cabeçalho `X-Api-Key` (localmente, `catraca-partner-key-local`).
+
+```sh
+API=http://localhost:3000
+KEY=catraca-partner-key-local
+
+# Eventos à venda (200)
+curl -H "X-Api-Key: $KEY" $API/api/partner/events
+# [{"id":"evt_…","name":"Jazz no Porão","startsAt":"2027-02-05T21:00:00-03:00","priceCents":10000,"availableSeats":2}]
+
+# Comprar para um e-mail (202); o ingresso nasce pendente
+curl -H "X-Api-Key: $KEY" -H "Content-Type: application/json" \
+  -d '{"buyerEmail":"ana@example.com","cardNumber":"4000000000000001"}' \
+  $API/api/partner/events/<eventId>/purchases
+# {"ticketId":"tkt_…","code":"K7Q2M9XA","status":"pending"}
+
+# Consultar um ingresso (200)
+curl -H "X-Api-Key: $KEY" $API/api/partner/tickets/<ticketId>
+# {"ticketId":"tkt_…","code":"K7Q2M9XA","eventId":"evt_…","status":"confirmed","checkedIn":false}
+```
+
+Erros respondem `{"error":"<código>"}`:
+
+| HTTP | `error` | Quando |
+|---|---|---|
+| 401 | `unauthorized` | chave ausente ou errada, em qualquer rota |
+| 422 | `invalid_request` | compra com corpo ilegível ou que não é JSON, campo ausente, e-mail mal formado ou cartão sem 16 dígitos |
+| 404 | `event_not_available` | compra em evento desconhecido, rascunho ou cancelado |
+| 409 | `sold_out` | compra em evento sem vagas |
+| 404 | `ticket_not_found` | consulta de ingresso desconhecido |
+
+Na compra, os erros são verificados na ordem da tabela.
+
 ## Gateway simulado
 
 O resultado depende do final do número do cartão (16 dígitos; o número não é armazenado).
