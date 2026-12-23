@@ -11,6 +11,7 @@ import type { ManagementSection } from "./section.js";
 import { checkInSection } from "./checkin.js";
 
 // import: cancelamento (F06)
+import { cancelSection } from "./cancel.js";
 
 export const managementSections: ManagementSection[] = [
   detailsSection,
@@ -21,4 +22,5 @@ export const managementSections: ManagementSection[] = [
   checkInSection,
 
   // seção: cancelamento (F06)
+  cancelSection,
 ];

@@ -8,6 +8,7 @@ import { loadUser, requireOrganizer } from "./web/guards.js";
 import { html } from "./web/html.js";
 import { sendPage } from "./web/layout.js";
 import { authRoutes } from "./web/routes/auth.js";
+import { cancellationRoutes } from "./web/routes/cancellation.js";
 import { checkInRoutes } from "./web/routes/checkin.js";
 import { organizerRoutes } from "./web/routes/organizer.js";
 import { purchaseRoutes } from "./web/routes/purchase.js";
@@ -54,6 +55,7 @@ export async function buildApp({
   authRoutes(app, pool);
   organizerRoutes(app, pool);
   purchaseRoutes(app, pool);
+  cancellationRoutes(app, pool);
   checkInRoutes(app, pool);
   await app.register(partnerRoutes(pool, partnerApiKey), { prefix: "/api/partner" });
 
