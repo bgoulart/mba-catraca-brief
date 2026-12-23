@@ -6,6 +6,7 @@ import { detailsSection } from "./details.js";
 import type { ManagementSection } from "./section.js";
 
 // import: painel (F07)
+import { dashboardSection } from "./dashboard.js";
 
 // import: check-in (F05)
 import { checkInSection } from "./checkin.js";
@@ -17,6 +18,7 @@ export const managementSections: ManagementSection[] = [
   detailsSection,
 
   // seção: painel (F07)
+  dashboardSection,
 
   // seção: check-in (F05)
   checkInSection,
