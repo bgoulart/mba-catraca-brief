@@ -74,10 +74,10 @@
       "status": "done",
       "cycles": 1,
       "failure_reason": null,
-      "report_path": "docs/F05-check-in/eval-report-2026-12-23T22-22-58Z.md",
+      "report_path": "docs/F05-check-in/eval-report-2026-12-23T22-26-49Z.md",
       "started_at": "2026-12-23T22:16:16Z",
-      "updated_at": "2026-12-23T22:26:06Z",
-      "completed_at": "2026-12-23T22:25:45Z"
+      "updated_at": "2026-12-23T22:28:51Z",
+      "completed_at": "2026-12-23T22:28:51Z"
     },
     "F06": {
       "name": "Cancelamento de Evento",
