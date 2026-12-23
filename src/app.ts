@@ -1,7 +1,49 @@
+import cookie from "@fastify/cookie";
+import formbody from "@fastify/formbody";
 import Fastify, { type FastifyInstance } from "fastify";
+import type pg from "pg";
+import { loadUser, requireOrganizer } from "./web/guards.js";
+import { html } from "./web/html.js";
+import { sendPage } from "./web/layout.js";
+import { authRoutes } from "./web/routes/auth.js";
+import { homeRoutes } from "./web/routes/home.js";
+import { organizerRoutes } from "./web/routes/organizer.js";
 
-export function buildApp({ logger = false } = {}): FastifyInstance {
+export interface AppOptions {
+  pool: pg.Pool;
+  logger?: boolean;
+}
+
+export async function buildApp({ pool, logger = false }: AppOptions): Promise<FastifyInstance> {
   const app = Fastify({ logger });
-  app.get("/health", () => ({ ok: true }));
+  await app.register(cookie);
+  await app.register(formbody);
+
+  app.decorateRequest("user", null);
+  app.addHook("onRequest", loadUser(pool));
+  app.addHook("onRequest", requireOrganizer);
+
+  app.get("/health", async (request, reply) => {
+    try {
+      await pool.query("SELECT 1");
+      return { ok: true };
+    } catch (error) {
+      request.log.error(error);
+      return reply.code(503).send({ ok: false });
+    }
+  });
+
+  app.setNotFoundHandler((request, reply) =>
+    sendPage(
+      reply,
+      { title: "Não encontrado", user: request.user, body: html`<h1>Página não encontrada</h1>` },
+      404,
+    ),
+  );
+
+  homeRoutes(app);
+  authRoutes(app, pool);
+  organizerRoutes(app);
+
   return app;
 }
