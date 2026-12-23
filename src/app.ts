@@ -7,6 +7,7 @@ import { html } from "./web/html.js";
 import { sendPage } from "./web/layout.js";
 import { authRoutes } from "./web/routes/auth.js";
 import { organizerRoutes } from "./web/routes/organizer.js";
+import { purchaseRoutes } from "./web/routes/purchase.js";
 import { storefrontRoutes } from "./web/routes/storefront.js";
 
 export interface AppOptions {
@@ -44,6 +45,7 @@ export async function buildApp({ pool, logger = false }: AppOptions): Promise<Fa
   storefrontRoutes(app, pool);
   authRoutes(app, pool);
   organizerRoutes(app, pool);
+  purchaseRoutes(app, pool);
 
   return app;
 }
