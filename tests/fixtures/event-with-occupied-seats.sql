@@ -11,7 +11,9 @@ SELECT 'evt_fixture_ocupado', id, 'Evento com vagas ocupadas', now() + interval 
 ON CONFLICT (id) DO UPDATE
   SET starts_at = EXCLUDED.starts_at, capacity = EXCLUDED.capacity, state = EXCLUDED.state;
 
-INSERT INTO tickets (id, event_id, status)
-VALUES ('tkt_fixture_pendente', 'evt_fixture_ocupado', 'pending'),
-       ('tkt_fixture_confirmado', 'evt_fixture_ocupado', 'confirmed')
+INSERT INTO tickets (id, event_id, status, code, channel, buyer_email, price_cents)
+VALUES ('tkt_fixture_pendente', 'evt_fixture_ocupado', 'pending',
+        'FXPEND22', 'partner', 'pendente@catraca.test', 10000),
+       ('tkt_fixture_confirmado', 'evt_fixture_ocupado', 'confirmed',
+        'FXCNFM22', 'partner', 'confirmado@catraca.test', 10000)
 ON CONFLICT (id) DO UPDATE SET status = EXCLUDED.status;
