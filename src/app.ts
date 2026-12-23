@@ -6,8 +6,8 @@ import { loadUser, requireOrganizer } from "./web/guards.js";
 import { html } from "./web/html.js";
 import { sendPage } from "./web/layout.js";
 import { authRoutes } from "./web/routes/auth.js";
-import { homeRoutes } from "./web/routes/home.js";
 import { organizerRoutes } from "./web/routes/organizer.js";
+import { storefrontRoutes } from "./web/routes/storefront.js";
 
 export interface AppOptions {
   pool: pg.Pool;
@@ -41,9 +41,9 @@ export async function buildApp({ pool, logger = false }: AppOptions): Promise<Fa
     ),
   );
 
-  homeRoutes(app);
+  storefrontRoutes(app, pool);
   authRoutes(app, pool);
-  organizerRoutes(app);
+  organizerRoutes(app, pool);
 
   return app;
 }
