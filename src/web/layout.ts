@@ -13,6 +13,7 @@ function navigation(user: User | null): SafeHtml {
     return html`<a href="/entrar">Entrar</a> <a href="/cadastro">Criar conta</a>`;
   }
   return html`${user.role === "organizer" && html`<a href="/organizador">Área do organizador</a>`}
+    ${user.role === "participant" && html`<a href="/meus-ingressos">Meus ingressos</a>`}
     <span>Olá, ${user.name}</span>
     <form method="post" action="/sair" class="inline"><button type="submit">Sair</button></form>`;
 }

@@ -2,7 +2,7 @@
 
 Venda de ingressos para eventos pequenos: shows em bar, workshops e meetups. MVP construído por agentes a partir do [brief](docs/brief.md).
 
-**Estado:** a base e as contas (F01) e a gestão de eventos com a vitrine (F02) estão implementadas. Compra, API de parceiros, check-in, cancelamento e painel chegam nas features F03 a F07. O estado de cada uma está em [`docs/prd_progress.json`](docs/prd_progress.json).
+**Estado:** a base e as contas (F01), a gestão de eventos com a vitrine (F02) e a compra com o gateway simulado (F03) estão implementadas. API de parceiros, check-in, cancelamento e painel chegam nas features F04 a F07. O estado de cada uma está em [`docs/prd_progress.json`](docs/prd_progress.json).
 
 ## Como rodar
 
@@ -31,6 +31,20 @@ Pré-requisitos: Linux ou macOS com Docker (e Compose), Git e Node.js LTS. Porta
 
 Chave de parceiro local (`$KEY`, cabeçalho `X-Api-Key`): `catraca-partner-key-local`. Pode ser trocada pela variável de ambiente `PARTNER_API_KEY`.
 
+## Gateway simulado
+
+O resultado depende do final do número do cartão (16 dígitos; o número não é armazenado).
+
+| Final | Resposta | Prazo |
+|---|---|---|
+| `0001` | aprovado | 2 a 5 s |
+| `0002` | recusado | 2 a 5 s |
+| `0003` | aprovado | 30 a 40 s |
+| `0004` | recusado | 30 a 40 s |
+| qualquer outro | recusado | 2 a 5 s |
+
+Em ambientes de teste, a variável `GATEWAY_DELAY_SCALE` multiplica os prazos (`GATEWAY_DELAY_SCALE=0.1 ./scripts/up.sh`). Sem ela, vale a tabela.
+
 ## Mapa dos artefatos
 
 | Artefato | Onde |
@@ -55,6 +69,6 @@ PRs da wave paralela: ainda não abertos (a wave paralela é a F04, F05 e F06).
 ## Decisões
 
 - **Stack:** Node 24 com TypeScript, Fastify com HTML renderizado no servidor e PostgreSQL 17 com SQL puro, tudo em Docker Compose. Uma linguagem só para app e testes; sem SPA, que o brief não pede; um banco com lock de linha, necessário para a lotação (R07). Senhas com `scrypt` do `node:crypto`; sessões em tabela, com cookie `HttpOnly`, para o logout revogar de fato.
-- **R07 sob concorrência:** a documentar com a F03.
-- **Resposta assíncrona do gateway:** a documentar com a F03.
+- **R07 sob concorrência:** os dois canais vendem pela mesma função, `purchaseTicket` (`src/domain/purchase.ts`). Numa única transação, ela trava a linha do evento com `SELECT … FOR UPDATE`, confere o estado, conta as vagas ocupadas (pendentes mais confirmados) e só então insere o ingresso. A edição de lotação trava a mesma linha. Compras de um evento entram em fila e, em Read Committed, a contagem roda depois do lock e enxerga o que a fila já gravou. Alternativas descartadas: Serializable, que exigiria repetir transações, e um contador na linha do evento, que poderia divergir dos ingressos. A prova está em `tests/integration/concurrency.test.ts`: 30 compras simultâneas, cada uma com sua conexão, em 5 lugares dão exatamente 5 ingressos em 10 rodadas seguidas, e compras concorrendo com a redução de lotação nunca vendem a mais. Sem o `FOR UPDATE`, os dois testes falham (uma execução chegou a vender 23 onde cabem 5).
+- **Resposta assíncrona do gateway:** a compra grava, na mesma transação do ingresso pendente, uma linha em `gateway_charges` com o resultado simulado e o vencimento, e responde sem esperar. Um worker dentro do app (`src/worker/gateway-worker.ts`) consulta a cada 500 ms as cobranças vencidas com `FOR UPDATE SKIP LOCKED` e liquida cada uma em uma transação. Como o estado está no banco, e não em timers na memória, respostas em aberto sobrevivem ao reinício. A liquidação é um `UPDATE … WHERE status = 'pending'`: uma resposta atrasada não muda ingresso que já saiu de pendente, por exemplo por cancelamento (R11).
 - **Isolamento da avaliação:** cada feature é avaliada contra o seu contrato por um agente de contexto separado do implementador; os relatórios ficam na pasta da feature.

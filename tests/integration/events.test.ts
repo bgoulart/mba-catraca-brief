@@ -83,11 +83,11 @@ async function countEvents(): Promise<number> {
 
 async function sell(eventId: string, ...statuses: string[]): Promise<void> {
   for (const [index, status] of statuses.entries()) {
-    await context.pool.query("INSERT INTO tickets (id, event_id, status) VALUES ($1, $2, $3)", [
-      `tkt_${index}`,
-      eventId,
-      status,
-    ]);
+    await context.pool.query(
+      `INSERT INTO tickets (id, event_id, status, code, channel, buyer_email, price_cents)
+       VALUES ($1, $2, $3, $4, 'partner', 'ana@example.com', 10000)`,
+      [`tkt_${index}`, eventId, status, `VENDA22${index + 2}`],
+    );
   }
 }
 
@@ -196,7 +196,9 @@ describe("editar", () => {
       await sale.query("BEGIN");
       await sale.query("SELECT id FROM events WHERE id = $1 FOR UPDATE", [id]);
       await sale.query(
-        "INSERT INTO tickets (id, event_id, status) VALUES ('tkt_a', $1, 'pending'), ('tkt_b', $1, 'pending')",
+        `INSERT INTO tickets (id, event_id, status, code, channel, buyer_email, price_cents)
+         VALUES ('tkt_a', $1, 'pending', 'VENDAAAA', 'partner', 'a@example.com', 10000),
+                ('tkt_b', $1, 'pending', 'VENDABBB', 'partner', 'b@example.com', 10000)`,
         [id],
       );
       const edit = withTransaction(context.pool, (client) =>

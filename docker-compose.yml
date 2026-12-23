@@ -24,6 +24,8 @@ services:
       DATABASE_URL: postgres://catraca:catraca@db:5432/catraca
       PORT: "3000"
       PARTNER_API_KEY: ${PARTNER_API_KEY:-catraca-partner-key-local}
+      # Sem valor: só é definida no container se existir no host (testes).
+      GATEWAY_DELAY_SCALE:
     ports:
       - "3000:3000"
     depends_on:
