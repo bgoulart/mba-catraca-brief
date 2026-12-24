@@ -20,7 +20,7 @@ Rodar na raiz do repositório. Precisam apenas de Docker com Compose, Git e Node
 
 ## Regras do projeto
 
-- `src/domain/` contém as regras de negócio e o SQL; as rotas só leem a entrada, chamam o domínio e renderizam. Os dois canais de venda chamam as mesmas funções.
+- `src/domain/` contém as regras de negócio e o SQL delas; as rotas só leem a entrada, chamam o domínio e renderizam. Os dois canais de venda chamam as mesmas funções. Fora do domínio, só consultam o banco a infraestrutura (`src/db/`, `/health`) e o worker do gateway, que escolhe e marca as cobranças vencidas.
 - Funções de domínio que alteram várias linhas recebem um cliente de transação (`withTransaction` em `src/db/pool.ts`).
 - Cada grupo de rotas é um arquivo em `src/web/routes/` ou `src/api/`, registrado por uma linha em `src/app.ts`.
 - HTML só pela tag `html` de `src/web/html.ts`, que escapa todo valor interpolado.
