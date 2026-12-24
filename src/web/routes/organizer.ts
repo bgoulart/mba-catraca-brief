@@ -37,24 +37,27 @@ function eventInput(body: unknown): EventInput {
 }
 
 function eventList(events: Event[]): SafeHtml {
-  if (events.length === 0) return html`<p>Você ainda não tem eventos.</p>`;
-  return html`<ul>
+  if (events.length === 0) return html`<div class="empty"><p>Você ainda não tem eventos.</p></div>`;
+  return html`<ul class="rows">
     ${events.map(
       (event) =>
         html`<li>
           <a href="/organizador/eventos/${event.id}">${event.name}</a>
-          · ${formatDateTime(event.startsAt)} · ${STATE_LABELS[event.state]}
+          <span>${formatDateTime(event.startsAt)}</span>
+          <span class="tag tag--${event.state}">${STATE_LABELS[event.state]}</span>
         </li>`,
     )}
   </ul>`;
 }
 
 function newEventForm(values: Partial<EventInput>, errors?: EventErrors): SafeHtml {
-  return html`<h1>Novo evento</h1>
+  return html`<div class="panel narrow">
+    <h1>Novo evento</h1>
     <form method="post" action="/organizador/eventos/novo" novalidate>
       ${eventFields(values, errors)}
       <button type="submit">Criar evento</button>
-    </form>`;
+    </form>
+  </div>`;
 }
 
 export function organizerRoutes(app: FastifyInstance, pool: pg.Pool): void {
@@ -77,8 +80,10 @@ export function organizerRoutes(app: FastifyInstance, pool: pg.Pool): void {
     return sendPage(reply, {
       title: "Área do organizador",
       user: request.user,
-      body: html`<h1>Área do organizador</h1>
-        <p><a href="/organizador/eventos/novo">Novo evento</a></p>
+      body: html`<div class="heading">
+          <h1>Área do organizador</h1>
+          <a class="button" href="/organizador/eventos/novo">Novo evento</a>
+        </div>
         ${eventList(events)}`,
     });
   });

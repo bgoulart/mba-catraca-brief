@@ -26,7 +26,7 @@ export async function sendManagementPage<State = never>(
       title: context.event.name,
       user: context.request.user,
       body: html`<p><a href="/organizador">Meus eventos</a></p>
-        ${blocks}`,
+        <div class="manage">${blocks}</div>`,
     },
     status,
   );

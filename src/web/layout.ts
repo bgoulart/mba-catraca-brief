@@ -25,21 +25,18 @@ export function layout({ title, user, body }: Page): string {
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>${title} · Catraca</title>
-        <style>
-          body { font-family: system-ui, sans-serif; max-width: 48rem; margin: 0 auto; padding: 1rem; }
-          nav { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
-          nav a:first-child { margin-right: auto; }
-          .inline { display: inline; }
-          .field { margin-bottom: 1rem; }
-          .field label { display: block; }
-          .error { color: #b00020; }
-        </style>
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Big+Shoulders+Display:wght@800;900&display=swap"
+        />
+        <link rel="stylesheet" href="/estilo.css" />
       </head>
       <body>
-        <header>
-          <nav><a href="/">Catraca</a> ${navigation(user)}</nav>
+        <header class="masthead">
+          <nav class="wrap"><a class="brand" href="/">Catraca</a> ${navigation(user)}</nav>
         </header>
-        <main>${body}</main>
+        <main class="wrap">${body}</main>
       </body>
     </html>`.value;
 }

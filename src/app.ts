@@ -7,6 +7,7 @@ import { loadConfig } from "./config.js";
 import { loadUser, requireOrganizer } from "./web/guards.js";
 import { html } from "./web/html.js";
 import { sendPage } from "./web/layout.js";
+import { assetRoutes } from "./web/routes/assets.js";
 import { authRoutes } from "./web/routes/auth.js";
 import { cancellationRoutes } from "./web/routes/cancellation.js";
 import { checkInRoutes } from "./web/routes/checkin.js";
@@ -46,11 +47,13 @@ export async function buildApp({
   app.setNotFoundHandler((request, reply) =>
     sendPage(
       reply,
-      { title: "Não encontrado", user: request.user, body: html`<h1>Página não encontrada</h1>` },
+      { title: "Não encontrado", user: request.user, body: html`<h1>Página não encontrada</h1>
+        <p><a href="/">Ver eventos</a></p>` },
       404,
     ),
   );
 
+  assetRoutes(app);
   storefrontRoutes(app, pool);
   authRoutes(app, pool);
   organizerRoutes(app, pool);

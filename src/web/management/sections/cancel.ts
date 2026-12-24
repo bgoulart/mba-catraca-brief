@@ -5,10 +5,10 @@ import type { ManagementSection } from "./section.js";
 export const cancelSection: ManagementSection = {
   render({ event }) {
     if (event.state !== "published") return null;
-    return html`<section>
+    return html`<section class="panel">
       <h2>Cancelamento</h2>
       <form method="get" action="/organizador/eventos/${event.id}/cancelar">
-        <button type="submit">Cancelar evento</button>
+        <button type="submit" class="button--quiet">Cancelar evento</button>
       </form>
     </section>`;
   },

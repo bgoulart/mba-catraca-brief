@@ -19,12 +19,12 @@ export interface CheckInState {
 /** Campo do código e o resultado do último envio. Aparece em qualquer estado do evento. */
 export const checkInSection: ManagementSection<CheckInState> = {
   render({ event }, state) {
-    return html`<section>
+    return html`<section class="panel">
       <h2>Check-in</h2>
       ${state &&
       (state.result === "admitted"
-        ? html`<p role="status"><strong>${MESSAGES[state.result]}</strong></p>`
-        : html`<p class="error" role="alert">${MESSAGES[state.result]}</p>`)}
+        ? html`<p class="verdict verdict--go" role="status">${MESSAGES[state.result]}</p>`
+        : html`<p class="verdict verdict--stop" role="alert">${MESSAGES[state.result]}</p>`)}
       <form method="post" action="/organizador/eventos/${event.id}/checkin">
         ${input({ label: "Código do ingresso", name: "code", type: "text" })}
         <button type="submit">Fazer check-in</button>

@@ -33,6 +33,7 @@ export function input({
       type="${type}"
       value="${value}"
       ${inputMode && html`inputmode="${inputMode}"`}
+      ${error && html`aria-invalid="true"`}
     />
     ${error && html`<span class="error">${error}</span>`}
   </div>`;

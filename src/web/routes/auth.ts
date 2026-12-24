@@ -17,23 +17,27 @@ interface FormState {
 }
 
 function registrationForm({ name, email, errors = {} }: FormState): SafeHtml {
-  return html`<h1>Criar conta</h1>
+  return html`<div class="panel narrow">
+    <h1>Criar conta</h1>
     <form method="post" action="/cadastro" novalidate>
       ${input({ label: "Nome", name: "name", type: "text", value: name, error: errors.name })}
       ${input({ label: "E-mail", name: "email", type: "email", value: email, error: errors.email })}
       ${input({ label: "Senha", name: "password", type: "password", error: errors.password })}
       <button type="submit">Criar conta</button>
-    </form>`;
+    </form>
+  </div>`;
 }
 
 function loginForm({ email, message }: FormState): SafeHtml {
-  return html`<h1>Entrar</h1>
+  return html`<div class="panel narrow">
+    <h1>Entrar</h1>
     ${message && html`<p class="error" role="alert">${message}</p>`}
     <form method="post" action="/entrar" novalidate>
       ${input({ label: "E-mail", name: "email", type: "email", value: email })}
       ${input({ label: "Senha", name: "password", type: "password" })}
       <button type="submit">Entrar</button>
-    </form>`;
+    </form>
+  </div>`;
 }
 
 export function authRoutes(app: FastifyInstance, pool: pg.Pool): void {

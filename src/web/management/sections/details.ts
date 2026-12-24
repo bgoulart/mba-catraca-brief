@@ -1,5 +1,5 @@
 import type { EventErrors, EventInput } from "../../../domain/events.js";
-import { eventFacts, eventFields, STATE_LABELS, toEventInput } from "../../event-view.js";
+import { eventFields, price, STATE_LABELS, toEventInput, whenAndWhere } from "../../event-view.js";
 import { html } from "../../html.js";
 import type { ManagementSection } from "./section.js";
 
@@ -13,26 +13,34 @@ export interface DetailsState {
 export const detailsSection: ManagementSection<DetailsState> = {
   render({ event }, { message, values, errors } = {}) {
     const base = `/organizador/eventos/${event.id}`;
-    return html`<section>
+    // Fechado numa visita comum; aberto quando um envio volta com erro.
+    const editing = values !== undefined || message !== undefined;
+    return html`<section class="panel">
       <h1>${event.name}</h1>
-      ${message && html`<p class="error" role="alert">${message}</p>`}
-      <dl>
-        <dt>Estado</dt>
-        <dd>${STATE_LABELS[event.state]}</dd>
-        ${eventFacts(event)}
-        <dt>Lotação</dt>
-        <dd>${event.capacity}</dd>
+      ${message && html`<p class="notice error" role="alert">${message}</p>`}
+      <dl class="facts">
+        <div>
+          <dt>Estado</dt>
+          <dd><span class="tag tag--${event.state}">${STATE_LABELS[event.state]}</span></dd>
+        </div>
+        ${whenAndWhere(event)} ${price(event)}
+        <div>
+          <dt>Lotação</dt>
+          <dd>${event.capacity}</dd>
+        </div>
       </dl>
       ${event.state === "draft" &&
       html`<form method="post" action="${base}/publicar">
         <button type="submit">Publicar</button>
       </form>`}
       ${event.state !== "cancelled" &&
-      html`<h2>Editar evento</h2>
+      html`<details ${editing && html`open`}>
+        <summary><h2>Editar evento</h2></summary>
         <form method="post" action="${base}/editar" novalidate>
           ${eventFields(values ?? toEventInput(event), errors)}
           <button type="submit">Salvar alterações</button>
-        </form>`}
+        </form>
+      </details>`}
     </section>`;
   },
 };

@@ -3,37 +3,44 @@ import type pg from "pg";
 import { getEventOnSale, listEventsOnSale, type Event } from "../../domain/events.js";
 import { getSeatCounts } from "../../domain/seats.js";
 import type { User } from "../../domain/users.js";
-import { eventFacts } from "../event-view.js";
+import { price, whenAndWhere } from "../event-view.js";
 import { input } from "../forms.js";
 import { html, type SafeHtml } from "../html.js";
 import { sendPage } from "../layout.js";
 
 function catalog(events: Event[]): SafeHtml {
-  if (events.length === 0) return html`<p>Nenhum evento à venda por enquanto.</p>`;
-  return html`${events.map(
-    (event) =>
-      html`<article>
-        <h2><a href="/eventos/${event.id}">${event.name}</a></h2>
-        <dl>
-          ${eventFacts(event)}
-        </dl>
-      </article>`,
-  )}`;
+  if (events.length === 0) {
+    return html`<div class="empty"><p>Nenhum evento à venda por enquanto.</p></div>`;
+  }
+  return html`<div class="tickets">
+    ${events.map(
+      (event) =>
+        html`<article class="ticket ticket--link">
+          <div class="ticket__body">
+            <h2><a href="/eventos/${event.id}">${event.name}</a></h2>
+            <dl class="facts">${whenAndWhere(event)}</dl>
+          </div>
+          <dl class="ticket__stub">${price(event)}</dl>
+        </article>`,
+    )}
+  </div>`;
 }
 
 export const SOLD_OUT_MESSAGE = "Ingressos esgotados";
 
 /** O que fica no lugar da compra: esgotado, convite para entrar ou o formulário. */
 function purchaseArea(event: Event, user: User | null, available: number): SafeHtml | null {
-  if (available === 0) return html`<p><strong>${SOLD_OUT_MESSAGE}</strong></p>`;
-  if (!user) return html`<p><a href="/entrar">Entre para comprar</a></p>`;
+  if (available === 0) return html`<p class="buy soldout">${SOLD_OUT_MESSAGE}</p>`;
+  if (!user) return html`<p class="buy"><a class="button" href="/entrar">Entre para comprar</a></p>`;
   // Organizadores não compram.
   if (user.role !== "participant") return null;
-  return html`<h2>Comprar ingresso</h2>
+  return html`<section class="buy panel narrow">
+    <h2>Comprar ingresso</h2>
     <form method="post" action="/eventos/${event.id}/comprar" novalidate>
       ${input({ label: "Número do cartão", name: "cardNumber", type: "text", inputMode: "numeric" })}
       <button type="submit">Comprar</button>
-    </form>`;
+    </form>
+  </section>`;
 }
 
 /** Página de um evento à venda, também usada para responder a uma compra recusada. */
@@ -52,11 +59,14 @@ export async function sendEventPage(
     {
       title: event.name,
       user,
-      body: html`<h1>${event.name}</h1>
-        <dl>
-          ${eventFacts(event)}
-        </dl>
-        ${alert && html`<p class="error" role="alert">${alert}</p>`}
+      body: html`<article class="ticket">
+          <div class="ticket__body">
+            <h1>${event.name}</h1>
+            <dl class="facts">${whenAndWhere(event)}</dl>
+          </div>
+          <dl class="ticket__stub">${price(event)}</dl>
+        </article>
+        ${alert && html`<p class="buy notice error" role="alert">${alert}</p>`}
         ${purchaseArea(event, user, available)}`,
     },
     status,

@@ -31,16 +31,18 @@ export function cancellationRoutes(app: FastifyInstance, pool: pg.Pool): void {
     return sendPage(reply, {
       title: "Cancelar evento",
       user: request.user,
-      body: html`<h1>Cancelar evento</h1>
+      body: html`<div class="panel">
+        <h1>Cancelar evento</h1>
         <p>Cancelar <strong>${event.name}</strong>? Esta ação não pode ser desfeita.</p>
         <p>
           Os ingressos confirmados passam a estornados, os pendentes passam a cancelados e o evento
           sai da vitrine.
         </p>
         <form method="post" action="${base}/cancelar">
-          <button type="submit">Confirmar cancelamento</button>
+          <button type="submit" class="button--danger">Confirmar cancelamento</button>
         </form>
-        <p><a href="${base}">Voltar sem cancelar</a></p>`,
+        <p><a href="${base}">Voltar sem cancelar</a></p>
+      </div>`,
     });
   });
 

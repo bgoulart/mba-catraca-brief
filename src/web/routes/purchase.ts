@@ -25,19 +25,32 @@ const REFUSALS: Record<Refusal, { status: number; message: string }> = {
 };
 
 function ticketList(tickets: ParticipantTicket[]): SafeHtml {
-  if (tickets.length === 0) return html`<p>Você ainda não tem ingressos.</p>`;
-  return html`${tickets.map(
-    (ticket) =>
-      html`<article>
-        <h2>${ticket.eventName}</h2>
-        <dl>
-          <dt>Status</dt>
-          <dd>${TICKET_STATUS_LABELS[ticket.status]}</dd>
-          <dt>Código</dt>
-          <dd><code>${ticket.code}</code></dd>
-        </dl>
-      </article>`,
-  )}`;
+  if (tickets.length === 0) {
+    return html`<div class="empty">
+      <p>Você ainda não tem ingressos.</p>
+      <p><a href="/">Ver eventos</a></p>
+    </div>`;
+  }
+  return html`<div class="tickets">
+    ${tickets.map(
+      (ticket) =>
+        html`<article class="ticket">
+          <div class="ticket__body">
+            <h2>${ticket.eventName}</h2>
+            <dl>
+              <dt>Status</dt>
+              <dd><span class="tag tag--${ticket.status}">${TICKET_STATUS_LABELS[ticket.status]}</span></dd>
+            </dl>
+          </div>
+          <dl class="ticket__stub">
+            <div>
+              <dt>Código</dt>
+              <dd><code>${ticket.code}</code></dd>
+            </div>
+          </dl>
+        </article>`,
+    )}
+  </div>`;
 }
 
 export function purchaseRoutes(app: FastifyInstance, pool: pg.Pool): void {
@@ -62,7 +75,7 @@ export function purchaseRoutes(app: FastifyInstance, pool: pg.Pool): void {
       const { status, message } = REFUSALS[result.reason];
       const event = await getEventOnSale(pool, request.params.id);
       if (event) return sendEventPage(reply, pool, user, event, { status, error: message });
-      const body = html`<p class="error" role="alert">${message}</p>
+      const body = html`<p class="notice error" role="alert">${message}</p>
         <p><a href="/">Ver eventos</a></p>`;
       return sendPage(reply, { title: message, user, body }, status);
     },
